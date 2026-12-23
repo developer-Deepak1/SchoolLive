@@ -82,6 +82,8 @@ foreach ([['POST','/api/students'], ['POST','/api/students/admission'], ['PUT','
     check($routes[$verb][$path]['roles'] === ['super_admin','client_admin'], "$verb $path requires administrator");
 }
 
+require __DIR__ . '/modular-architecture.php';
+
 putenv('JWT_SECRET');
 try { require __DIR__ . '/../config/jwt.php'; check(false,'missing JWT secret'); }
 catch (RuntimeException $e) { check(true,'missing JWT secret fails closed'); }
