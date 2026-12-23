@@ -24,3 +24,8 @@ jobs:
           node-version: '22'
       - run: npm ci
       - run: npm run build
+      - name: Token interceptor tests
+        run: npm test -- --watch=false --browsers=ChromeHeadless --include=src/app/interceptors/token.interceptor.spec.ts
+      - name: Existing Angular specs
+        if: success() || failure()
+        run: npm test -- --watch=false --browsers=ChromeHeadless
