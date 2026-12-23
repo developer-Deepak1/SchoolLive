@@ -5,6 +5,7 @@ use SchoolLive\Models\EmployeeModel;
 use SchoolLive\Models\UserModel;
 use PDO;
 use SchoolLive\Middleware\AuthMiddleware;
+use SchoolLive\Middleware\TenantPolicy;
 use SchoolLive\Core\BaseController;
 
 class EmployeesController extends BaseController {
@@ -15,6 +16,21 @@ class EmployeesController extends BaseController {
         parent::__construct();
         $this->employees = new EmployeeModel();
         $this->users = new UserModel();
+    }
+
+    // The employee UI provisions teacher accounts only. Do not let a school
+    // administrator create or reset higher-privilege users through employee APIs.
+    private function mayManageEmployee(array $actor, array $employee): bool {
+        if (!TenantPolicy::sameSchool($actor, $employee['SchoolID'] ?? null) || !TenantPolicy::isAdmin($actor)) {
+            $this->fail('Forbidden', 403); return false;
+        }
+        if (!empty($employee['UserID'])) {
+            $account = $this->users->findAuthById($employee['UserID']);
+            if (!$account || !TenantPolicy::sameSchool($actor, $account['SchoolID'] ?? null) || !TenantPolicy::mayManageUser($actor, $account)) {
+                $this->fail('Forbidden', 403); return false;
+            }
+        }
+        return true;
     }
 
     public function list($params = []) {
@@ -44,6 +60,7 @@ class EmployeesController extends BaseController {
         $input = $this->input();
     $required = ['FirstName','Gender','JoiningDate','RoleID','Salary'];
         foreach ($required as $f) { if (empty($input[$f])) { $this->fail("$f is required",400); return; } }
+        if ($this->users->roleName($input['RoleID']) !== 'teacher') { $this->fail('Employee role must be teacher', 403); return; }
         $input['SchoolID'] = $current['school_id'];
         $input['AcademicYearID'] = $current['AcademicYearID'] ?? 1;
         $input['CreatedBy'] = $current['username'] ?? 'System';
@@ -149,6 +166,8 @@ class EmployeesController extends BaseController {
         $input['UpdatedBy'] = $current['username'] ?? 'System';
         $exists = $this->employees->getEmployee($id, $current['school_id']);
         if (!$exists) { $this->fail('Employee not found',404); return; }
+        if (!$this->mayManageEmployee($current, $exists)) return;
+        if (isset($input['RoleID']) && (int)$input['RoleID'] !== (int)$exists['RoleID']) { $this->fail('Employee role cannot be changed here', 403); return; }
         if ($this->employees->updateEmployee($id, $current['school_id'], $input)) {
             $emp = $this->employees->getEmployee($id, $current['school_id']);
             $this->ok('Employee updated', $emp);
@@ -163,6 +182,7 @@ class EmployeesController extends BaseController {
         $current = $this->currentUser(); if(!$current) return;
         $exists = $this->employees->getEmployee($id, $current['school_id']);
         if (!$exists) { $this->fail('Employee not found',404); return; }
+        if (!$this->mayManageEmployee($current, $exists)) return;
     if ($this->employees->deleteEmployee($id, $current['school_id'], $current['username'])) {
             $this->ok('Employee deleted');
         } else { $this->fail('Failed to delete employee',500); }
@@ -180,6 +200,9 @@ class EmployeesController extends BaseController {
 
         $emp = $this->employees->getEmployee($id, $current['school_id']);
         if (!$emp) { $this->fail('Employee not found',404); return; }
+
+        if (!$this->mayManageEmployee($current, $emp)) return;
+        if (empty($emp['UserID'])) { $this->fail('Employee account not found', 404); return; }
 
         // Derive final username and password
         $schoolId = $emp['SchoolID'] ?? $current['school_id'];

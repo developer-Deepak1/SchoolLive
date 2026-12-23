@@ -78,6 +78,10 @@ $routes = $property->getValue($router);
 check($routes['GET']['/api/academic/classes/{id}']['roles'] === true, 'class by ID authenticated');
 check($routes['POST']['/api/academic/CreateClasses']['roles'] === ['super_admin','client_admin'], 'class create admin roles');
 check($routes['POST']['/api/auth/login']['roles'] === null, 'login public');
+foreach ([['POST','/api/students'], ['POST','/api/students/admission'], ['PUT','/api/students/{id}'], ['DELETE','/api/students/{id}'], ['POST','/api/students/{id}/reset-password'], ['POST','/api/employees'], ['PUT','/api/employees/{id}'], ['DELETE','/api/employees/{id}'], ['POST','/api/employees/{id}/reset-password']] as [$verb,$path]) {
+    check($routes[$verb][$path]['roles'] === ['super_admin','client_admin'], "$verb $path requires administrator");
+}
+
 putenv('JWT_SECRET');
 try { require __DIR__ . '/../config/jwt.php'; check(false,'missing JWT secret'); }
 catch (RuntimeException $e) { check(true,'missing JWT secret fails closed'); }
