@@ -1,64 +1,47 @@
 import { Injectable } from '@angular/core';
 import { HttpEvent, HttpHandler, HttpInterceptor, HttpRequest, HttpErrorResponse } from '@angular/common/http';
-import { Observable, BehaviorSubject, throwError } from 'rxjs';
-import { catchError, filter, switchMap, take } from 'rxjs/operators';
+import { Observable, throwError } from 'rxjs';
+import { catchError, finalize, map, shareReplay, switchMap } from 'rxjs/operators';
 import { AuthService } from '../services/auth.service';
+import { environment } from '../../environments/environment';
 
 @Injectable()
 export class TokenInterceptor implements HttpInterceptor {
-    private refreshing = false;
-    private refreshSubject: BehaviorSubject<string | null> = new BehaviorSubject<string | null>(null);
+    private refreshInFlight$: Observable<string> | null = null;
 
     constructor(private auth: AuthService) {}
 
     intercept(req: HttpRequest<any>, next: HttpHandler): Observable<HttpEvent<any>> {
+        // Never send credentials to unrelated origins or recurse on login/refresh failures.
+        const base = environment.baseURL.replace(/\/$/, '');
+        if (!req.url.startsWith(base + '/api/') ||
+            req.url === base + '/api/auth/login' || req.url === base + '/api/auth/refresh') {
+            return next.handle(req);
+        }
         const token = this.auth.getToken();
-        let authReq = req;
-        if (token) {
-            authReq = req.clone({ setHeaders: { Authorization: `Bearer ${token}` } });
-        }
-
-        return next.handle(authReq).pipe(
-            catchError((err: any) => {
-                if (err instanceof HttpErrorResponse && err.status === 401) {
-                    // attempt refresh
-                    return this.handle401Error(authReq, next);
-                }
-                return throwError(() => err);
-            })
-        );
-    }
-
-    private handle401Error(req: HttpRequest<any>, next: HttpHandler) {
-        if (!this.refreshing) {
-            this.refreshing = true;
-            this.refreshSubject.next(null);
-
-            return this.auth.refreshToken().pipe(
-                switchMap((res: any) => {
-                    this.refreshing = false;
-                    // Persist tokens if needed
-                    this.auth.processLoginResponse(res);
-                    const newToken = this.auth.getToken();
-                    this.refreshSubject.next(newToken);
-                    const cloned = req.clone({ setHeaders: { Authorization: `Bearer ${newToken}` } });
-                    return next.handle(cloned);
-                }),
-                catchError((err) => {
-                    this.refreshing = false;
-                    this.auth.logout();
-                    return throwError(() => err);
-                })
-            );
-        } else {
-            return this.refreshSubject.pipe(
-                filter(token => token != null),
-                take(1),
-                switchMap((token) => {
-                    const cloned = req.clone({ setHeaders: { Authorization: `Bearer ${token}` } });
-                    return next.handle(cloned as HttpRequest<any>);
-                })
-            );
-        }
+        const authReq = token ? req.clone({ setHeaders: { Authorization: `Bearer ${token}` } }) : req;
+        return next.handle(authReq).pipe(catchError(err => {
+            if (!(err instanceof HttpErrorResponse) || err.status !== 401 || !token) return throwError(() => err);
+            const latest = this.auth.getToken();
+            if (latest && latest !== token) {
+                return next.handle(req.clone({ setHeaders: { Authorization: `Bearer ${latest}` } }));
+            }
+            if (!this.refreshInFlight$) {
+                this.refreshInFlight$ = this.auth.refreshToken().pipe(
+                    map(res => {
+                        if (!this.auth.processLoginResponse(res)) throw new Error('Missing access token');
+                        const fresh = this.auth.getToken();
+                        if (!fresh) throw new Error('Missing access token');
+                        return fresh;
+                    }),
+                    catchError(error => { this.auth.logout(); return throwError(() => error); }),
+                    finalize(() => { this.refreshInFlight$ = null; }),
+                    shareReplay({ bufferSize: 1, refCount: false })
+                );
+            }
+            return this.refreshInFlight$.pipe(switchMap(fresh =>
+                next.handle(req.clone({ setHeaders: { Authorization: `Bearer ${fresh}` } }))
+            ));
+        }));
     }
 }

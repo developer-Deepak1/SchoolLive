@@ -1,8 +1,11 @@
 <?php
+$key = getenv('JWT_SECRET');
+if ($key === false || strlen($key) < 32) {
+    throw new RuntimeException('JWT_SECRET must contain at least 32 bytes');
+}
 return [
-    'secret_key' => 'your-secret-key-here-change-this-in-production-schoollive-2025',
+    'secret_key' => $key,
     'algorithm' => 'HS256',
-    'access_token_expiry' => 3600, // 1 hour
-    'refresh_token_expiry' => 2592000 // 30 days
+    'access_token_expiry' => 900,
+    'refresh_token_expiry' => 30 * 24 * 60 * 60
 ];
-?>

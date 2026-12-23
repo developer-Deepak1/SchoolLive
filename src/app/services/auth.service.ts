@@ -22,9 +22,6 @@ export class AuthService {
             if (v) return v;
         }
 
-        // If no token-like keys, return the user object (string) if present
-        const userVal = localStorage.getItem(this.userKey);
-        if (userVal) return userVal;
         return null;
     }
 
@@ -47,6 +44,7 @@ export class AuthService {
         for (const k of this.tokenKeys) {
             localStorage.removeItem(k);
         }
+        localStorage.removeItem('refresh_token');
         // Clear user via UserService (notifies subscribers in same window)
         try {
             this.userService.clearUser();
@@ -66,38 +64,17 @@ export class AuthService {
         const token = this.getToken();
         if (!token) return false;
 
-        // If the token is a JWT, perform a basic expiry check.
-        const isJwt = token.split('.').length === 3;
-        if (isJwt) {
-            try {
-                const payload = JSON.parse(atob(token.split('.')[1]));
-                if (payload && payload.exp) {
-                    const now = Math.floor(Date.now() / 1000);
-                    return payload.exp > now;
-                }
-                // If no exp claim, consider token valid (but you can change this)
-                return true;
-            } catch (e) {
-                // bad JWT format -> not logged in
-                return false;
-            }
+        try {
+            const parts = token.split('.');
+            if (parts.length !== 3) return false;
+            const raw = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+            const payload = JSON.parse(atob(raw.padEnd(Math.ceil(raw.length / 4) * 4, '=')));
+            return payload.iss === 'SchoolLive' && payload.type === 'access' &&
+                typeof payload.exp === 'number' &&
+                (payload.exp > Math.floor(Date.now() / 1000) || !!this.getRefreshToken());
+        } catch {
+            return false;
         }
-
-        // If value came from userKey, try to parse and verify it contains meaningful data.
-        if (token && token === localStorage.getItem(this.userKey)) {
-            try {
-                const obj = JSON.parse(token);
-                // Consider logged in if object contains id, email or token property
-                if (obj && (obj.id || obj.email || obj.token)) return true;
-                return false;
-            } catch (e) {
-                // Not JSON — treat non-empty string as a token
-                return token.trim().length > 0;
-            }
-        }
-
-        // Non-JWT token string present
-        return token.trim().length > 0;
     }
 
     /**
@@ -114,6 +91,7 @@ export class AuthService {
         const access = data.access_token || data.token || data.authToken || data.accessToken;
         const refresh = data.refresh_token || data.refreshToken;
 
+        if (typeof access !== 'string' || !access) return false;
         if (access) {
             this.setToken(access, 'token');
             this.setToken(access, 'authToken');
@@ -141,6 +119,7 @@ export class AuthService {
         for (const k of this.tokenKeys) {
             localStorage.removeItem(k);
         }
+        localStorage.removeItem('refresh_token');
         try { this.userService.clearUser(); } catch (e) { localStorage.removeItem(this.userKey); }
         return this.http.post(url, payload);
     }

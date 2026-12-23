@@ -43,18 +43,10 @@ php init-db.php
 
 ### 3. Configuration
 
-Update `config/database.php` with your database credentials:
-
-```php
-return [
-    'host' => 'localhost',
-    'port' => 3306,
-    'db_name' => 'schoollive_db',
-    'username' => 'root',
-    'password' => 'your_password',
-    'charset' => 'utf8mb4'
-];
-```
+Set the following configuration in the server process environment (do not commit values):
+`DB_HOST`, `DB_PORT` (optional, default 3306), `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `JWT_SECRET` (random, at least 32 bytes).
+Set `CORS_ALLOWED_ORIGINS` to comma-separated authorized frontend origins.
+See [Phase 1 review notes](../docs/phase-1-security.md) before deployment.
 
 ### 4. Web Server
 
@@ -90,11 +82,10 @@ php -S localhost:8000 -t public
 - `GET /api/attendance` - Get attendance records
 - `POST /api/attendance` - Mark attendance
 
-## Default Login
+## Bootstrap accounts
 
-- **Username**: `superSA002`
-- **Password**: `password123`
-- **Role**: Super Admin
+The legacy demo SQL contains known sample accounts. Use only on disposable local databases.
+Never use demo credentials in staging or production; provision unique accounts and rotate existing credentials.
 
 ## Project Structure
 
@@ -164,7 +155,7 @@ Authorization: Bearer <your-jwt-token>
 ```bash
 curl -X POST http://localhost:8000/api/login \
   -H "Content-Type: application/json" \
-  -d '{"username":"superSA002","password":"password123"}'
+  -d '{"username":"superSA002","password":"YOUR_PASSWORD"}'
 ```
 
 ### Get Users (with token)

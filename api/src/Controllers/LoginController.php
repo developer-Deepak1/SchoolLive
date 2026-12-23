@@ -26,10 +26,20 @@ class LoginController extends BaseController {
             return;
         }
 
+        if (!is_string($input['password']) || !is_string($input['email'] ?? $input['username'] ?? null)) {
+            $this->fail('Invalid credentials', 400); return;
+        }
         // Resolve user and validate credentials
         $user = $this->findUserByCredentials($input);
         if (!$user || !$this->userModel->verifyPassword($input['password'], $user['PasswordHash'])) { $this->fail('Invalid credentials',401); return; }
         if ($user['IsActive'] != 1) { $this->fail('Account is not active',403); return; }
+
+        $user = $this->userModel->findAuthById($user['UserID']);
+        if (!$user || (int)$user['IsActive'] !== 1 ||
+            !in_array($user['RoleName'], ['super_admin','client_admin','teacher','student'], true) ||
+            ($user['RoleName'] !== 'super_admin' && (int)($user['SchoolActive'] ?? 0) !== 1)) {
+            $this->fail('Account is not active', 403); return;
+        }
 
         // Build payload and attach normalized fields
         $userData = $this->buildUserPayload($user);
@@ -44,7 +54,8 @@ class LoginController extends BaseController {
             'role' => $userData['role'] ?? null,
             'school_id' => $userData['school_id'] ?? null,
             'AcademicYearID' => $userData['AcademicYearID'] ?? null,
-            'username' => $userData['username'] ?? null
+            'username' => $userData['username'] ?? null,
+            'account_version' => AuthMiddleware::accountVersion($user)
         ];
 
         $accessToken = AuthMiddleware::generateToken($claims);
@@ -172,25 +183,13 @@ class LoginController extends BaseController {
 
     if (!$userData) { $this->fail('Invalid or expired refresh token',401); return; }
 
-        // Verify user still exists and is active
-        $user = $this->userModel->findById($userData['id']);
-    if (!$user || $user['IsActive'] != 1) { $this->fail('User account is no longer valid',401); return; }
-
-    // Ensure current academic id is present and up-to-date in the token payload
-    $academicModel = new AcademicModel(); 
-    $currentAcademic = $academicModel->getCurrentAcademicYear($userData['school_id']);
-    $userData['AcademicYearID'] = ($currentAcademic && isset($currentAcademic['AcademicYearID'])) ? $currentAcademic['AcademicYearID'] : null;
-
-    // Use minimal claims for new tokens
-    $claims = [
-        'id' => $userData['id'],
-        'resourceType' => $userData['resourceType'] ?? null,
-        'resourceId' => $userData['resourceId'] ?? null,
-        'role' => $userData['role'] ?? null,
-        'school_id' => $userData['school_id'] ?? null,
-        'AcademicYearID' => $userData['AcademicYearID'] ?? null,
-        'username' => $userData['username'] ?? null
-    ];
+        $user = $this->userModel->findAuthById($userData['id']);
+        if (!$user || !AuthMiddleware::accountMatches($userData, $user)) {
+            $this->fail('User account is no longer valid', 401); return;
+        }
+        $fresh = $this->attachCanonicalIds($this->attachAcademicYear($this->buildUserPayload($user), $user['SchoolID']), $user);
+        $claims = array_intersect_key($fresh, array_flip(['id','resourceType','resourceId','role','school_id','AcademicYearID','username']));
+        $claims['account_version'] = AuthMiddleware::accountVersion($user);
 
     $newAccessToken = AuthMiddleware::generateToken($claims);
     $newRefreshToken = AuthMiddleware::generateRefreshToken($claims);
@@ -214,12 +213,15 @@ class LoginController extends BaseController {
         $current = $this->currentUser(); if(!$current) return;
 
         $input = $this->input();
-        $id= $input['userId'] ?? null;
+        $id = $current['id'];
+        if (isset($input['userId']) && (string)$input['userId'] !== (string)$id) {
+            $this->fail('Forbidden', 403); return;
+        }
         $old = $input['oldPassword'] ?? null;
         $new = $input['newPassword'] ?? null;
 
-        if (empty($new)) { $this->fail('New password is required',status: 400); return; }
-        if (strlen($new) < 6) { $this->fail('New password must be at least 6 characters',400); return; }
+        if (!is_string($new) || $new === '') { $this->fail('New password is required',status: 400); return; }
+        if (strlen($new) < 12 || strlen($new) > 72) { $this->fail('New password must contain 12–72 bytes',400); return; }
 
         try {
             // Fetch target user record including password hash
@@ -228,7 +230,7 @@ class LoginController extends BaseController {
             $userRow = $target->fetch();
             if (!$userRow) { $this->fail('User not found',404); return; }
 
-            if (empty($old)) { $this->fail('Old password is required',status: 400); return; }
+            if (!is_string($old) || $old === '') { $this->fail('Old password is required',status: 400); return; }
             if (!$this->userModel->verifyPassword($old, $userRow['PasswordHash'])) { $this->fail('Old password is incorrect',status: 400); return; }
             // Update to new password
             $updated = $this->userModel->updatePassword($id, $new);

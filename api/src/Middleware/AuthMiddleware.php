@@ -3,162 +3,104 @@ namespace SchoolLive\Middleware;
 
 use Firebase\JWT\JWT;
 use Firebase\JWT\Key;
-use Exception;
+use SchoolLive\Models\UserModel;
 
 class AuthMiddleware {
-    private static $secret_key;
-    private static $algorithm = 'HS256';
-
-    public static function init() {
-        $config = require __DIR__ . '/../../config/jwt.php';
-        self::$secret_key = $config['secret_key'];
+    private static function config(): array {
+        return require __DIR__ . '/../../config/jwt.php';
     }
 
     public static function authenticate() {
-        self::init();
-        
-        // Get authorization header in a robust way (supports built-in server and FPM/Apache)
-        $authHeader = null;
-
-        if (function_exists('getallheaders')) {
-            $allHeaders = getallheaders() ?: [];
-            foreach ($allHeaders as $key => $value) {
-                if (strtolower($key) === 'authorization') {
-                    $authHeader = $value;
-                    break;
-                }
+        unset($GLOBALS['current_user']);
+        $header = $_SERVER['HTTP_AUTHORIZATION'] ?? $_SERVER['REDIRECT_HTTP_AUTHORIZATION'] ?? $_SERVER['Authorization'] ?? '';
+        if (!$header && function_exists('getallheaders')) {
+            foreach (getallheaders() ?: [] as $name => $value) {
+                if (strcasecmp($name, 'Authorization') === 0) { $header = $value; break; }
             }
         }
-
-        // Fallback to $_SERVER variables (works with php -S and many servers)
-        if (!$authHeader) {
-            if (!empty($_SERVER['HTTP_AUTHORIZATION'])) {
-                $authHeader = $_SERVER['HTTP_AUTHORIZATION'];
-            } elseif (!empty($_SERVER['REDIRECT_HTTP_AUTHORIZATION'])) {
-                $authHeader = $_SERVER['REDIRECT_HTTP_AUTHORIZATION'];
-            } elseif (!empty($_SERVER['Authorization'])) {
-                $authHeader = $_SERVER['Authorization'];
-            }
+        if (!preg_match('/^Bearer\s+([^\s]+)$/i', $header, $matches)) {
+            return self::unauthorized();
         }
-
-        if (!$authHeader) {
-            self::sendUnauthorizedResponse('Authorization header missing');
-            return false;
-        }
-
-        // Extract token from Bearer token
-        $token = null;
-        if (preg_match('/Bearer\s+(.*)$/i', $authHeader, $matches)) {
-            $token = $matches[1];
-        }
-
-        if (!$token) {
-            self::sendUnauthorizedResponse('Token missing');
-            return false;
-        }
-
-        try {
-            $decoded = JWT::decode($token, new Key(self::$secret_key, self::$algorithm));
-            
-            // Check if token is expired
-            if (isset($decoded->exp) && $decoded->exp < time()) {
-                self::sendUnauthorizedResponse('Token expired');
-                return false;
-            }
-
-            // Store user info in global variable for use in controllers
-            $GLOBALS['current_user'] = (array) $decoded->data;
-            return true;
-
-        } catch (Exception $e) {
-            self::sendUnauthorizedResponse('Invalid token: ' . $e->getMessage());
-            return false;
-        }
+        $claims = self::decode($matches[1], 'access');
+        if (!$claims || !self::accountStillValid($claims)) return self::unauthorized();
+        $GLOBALS['current_user'] = $claims;
+        return true;
     }
 
+    public static function handle() { return self::authenticate(); }
+    public static function getCurrentUser() { return $GLOBALS['current_user'] ?? null; }
+
     public static function requireRole($requiredRoles) {
-        // NOTE: role-based authorization has been moved to Router::callHandler().
-        // This method is deprecated for controller usage. Use Router route metadata
-        // or call AuthMiddleware::getCurrentUser() from controllers for resource checks.
+        $user = self::getCurrentUser();
+        if ($user && in_array($user['role'], (array)$requiredRoles, true)) return true;
+        http_response_code(403);
+        echo json_encode(['success' => false, 'message' => 'Forbidden']);
         return false;
     }
 
-    /**
-     * Middleware-compatible entry point.
-     * Allows using [AuthMiddleware::class, 'handle'] in route middleware slots.
-     * Returns true when authentication succeeds, or false after sending a 401 response.
-     *
-     * Kept intentionally simple to match the Router's middleware calling style.
-     */
-    public static function handle() {
-        return self::authenticate();
-    }
-
-    public static function getCurrentUser() {
-        return $GLOBALS['current_user'] ?? null;
-    }
-
-    private static function sendUnauthorizedResponse($message) {
+    private static function unauthorized(): bool {
         http_response_code(401);
-        echo json_encode([
-            'success' => false,
-            'message' => $message
-        ]);
+        echo json_encode(['success' => false, 'message' => 'Invalid or expired credentials']);
+        return false;
+    }
+
+    // Fingerprint invalidates existing sessions on password reset/change without exposing a password hash.
+    public static function accountVersion(array $user): string {
+        return hash_hmac('sha256', $user['PasswordHash'], self::config()['secret_key']);
+    }
+
+    public static function accountMatches(array $claims, array $user): bool {
+        return (int)($user['IsActive'] ?? 0) === 1
+            && (int)($user['UserID'] ?? 0) === (int)$claims['id']
+            && ($user['RoleName'] ?? null) === $claims['role']
+            && (int)($user['SchoolID'] ?? 0) === (int)($claims['school_id'] ?? 0)
+            && ($claims['role'] === 'super_admin' || ((int)$user['SchoolID'] > 0 && (int)($user['SchoolActive'] ?? 0) === 1))
+            && !empty($user['PasswordHash'])
+            && hash_equals(self::accountVersion($user), $claims['account_version'] ?? '');
+    }
+
+    private static function accountStillValid(array $claims): bool {
+        $user = (new UserModel())->findAuthById($claims['id']);
+        return $user && self::accountMatches($claims, $user);
+    }
+
+    // Kept public for focused token validation tests without database access.
+    public static function decode($token, string $type) {
+        $config = self::config();
+        if (!is_string($token) || !in_array($type, ['access', 'refresh'], true)) return false;
+        try {
+            $decoded = JWT::decode($token, new Key($config['secret_key'], $config['algorithm']));
+            if (($decoded->iss ?? null) !== 'SchoolLive' || ($decoded->type ?? null) !== $type
+                || !isset($decoded->iat, $decoded->exp, $decoded->data)
+                || !is_object($decoded->data)) return false;
+            $claims = (array)$decoded->data;
+            if ((int)($claims['id'] ?? 0) <= 0
+                || !in_array($claims['role'] ?? null, ['super_admin', 'client_admin', 'teacher', 'student'], true)
+                || !is_string($claims['account_version'] ?? null)) return false;
+            if ($claims['role'] !== 'super_admin' && (int)($claims['school_id'] ?? 0) <= 0) return false;
+            return $claims;
+        } catch (\Exception $e) {
+            return false;
+        }
+    }
+
+    private static function issue(array $claims, string $type, int $expiry): string {
+        $config = self::config();
+        return JWT::encode([
+            'iss' => 'SchoolLive', 'iat' => time(), 'exp' => $expiry,
+            'type' => $type, 'data' => $claims
+        ], $config['secret_key'], $config['algorithm']);
     }
 
     public static function generateToken($userData, $expirationTime = null) {
-        self::init();
-        
-        if ($expirationTime === null) {
-            $expirationTime = time() + (24 * 60 * 60); // 24 hours
-        }
-
-        $payload = [
-            'iss' => 'SchoolLive',
-            'iat' => time(),
-            'exp' => $expirationTime,
-            'data' => $userData
-        ];
-
-        return JWT::encode($payload, self::$secret_key, self::$algorithm);
+        return self::issue($userData, 'access', $expirationTime ?? time() + self::config()['access_token_expiry']);
     }
 
     public static function generateRefreshToken($userData) {
-        self::init();
-        
-        $expirationTime = time() + (30 * 24 * 60 * 60); // 30 days
-
-        $payload = [
-            'iss' => 'SchoolLive',
-            'iat' => time(),
-            'exp' => $expirationTime,
-            'type' => 'refresh',
-            'data' => $userData
-        ];
-
-        return JWT::encode($payload, self::$secret_key, self::$algorithm);
+        return self::issue($userData, 'refresh', time() + self::config()['refresh_token_expiry']);
     }
 
     public static function validateRefreshToken($token) {
-        self::init();
-        
-        try {
-            $decoded = JWT::decode($token, new Key(self::$secret_key, self::$algorithm));
-            
-            // Check if it's a refresh token
-            if (!isset($decoded->type) || $decoded->type !== 'refresh') {
-                return false;
-            }
-
-            // Check if token is expired
-            if (isset($decoded->exp) && $decoded->exp < time()) {
-                return false;
-            }
-
-            return (array) $decoded->data;
-
-        } catch (Exception $e) {
-            return false;
-        }
+        return self::decode($token, 'refresh');
     }
 }
