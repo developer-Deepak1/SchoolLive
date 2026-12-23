@@ -5,10 +5,17 @@
  * This script initializes the database with the complete schema
  */
 
+// Legacy bootstrap SQL drops schoollive_db. Never expose this script via HTTP.
+if (PHP_SAPI !== 'cli' || getenv('APP_ENV') !== 'local' || getenv('ALLOW_DESTRUCTIVE_DEMO_INIT') !== '1') {
+    http_response_code(403);
+    exit("Demo initialization disabled. Use a disposable local database only.\n");
+}
+
 require_once __DIR__ . '/vendor/autoload.php';
 
 // Load database configuration
 $config = include __DIR__ . '/config/database.php';
+if ($config['db_name'] !== 'schoollive_db') exit("Legacy bootstrap requires a disposable schoollive_db database.\n");
 
 echo "=== SchoolLive Database Initialization ===\n\n";
 
@@ -79,9 +86,6 @@ try {
     
     echo "\n=== Database Initialization Complete ===\n";
     echo "Your SchoolLive database is ready!\n\n";
-    echo "Login credentials:\n";
-    echo "Username: superSA002\n";
-    echo "Password: password123\n\n";
     echo "API Endpoints:\n";
     echo "POST /api/login - User authentication\n";
     echo "GET /api/users - Get all users (requires auth)\n";

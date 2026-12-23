@@ -19,33 +19,33 @@ class Router {
     $this->routes['POST']['/api/users/changepassword'] = ['handler' => ['SchoolLive\\Controllers\\LoginController', 'changePassword'], 'roles' => true];
 
     $this->routes['GET']['/api/academic/getAcademicYears'] = ['handler' => ['SchoolLive\Controllers\AcademicController', 'getAcademicYears'], 'roles' => true];
-    $this->routes['POST']['/api/academic/CreateAcademicYears'] = ['handler' => ['SchoolLive\Controllers\AcademicController', 'createAcademicYear'], 'roles' => true];
-    $this->routes['PUT']['/api/academic/UpdateAcademicYears/{id}'] = ['handler' => ['SchoolLive\Controllers\AcademicController', 'updateAcademicYear'], 'roles' => true];
-    $this->routes['DELETE']['/api/academic/DeleteAcademicYears/{id}'] = ['handler' => ['SchoolLive\Controllers\AcademicController', 'deleteAcademicYear'], 'roles' => true];
+    $this->routes['POST']['/api/academic/CreateAcademicYears'] = ['handler' => ['SchoolLive\Controllers\AcademicController', 'createAcademicYear'], 'roles' => ['super_admin','client_admin']];
+    $this->routes['PUT']['/api/academic/UpdateAcademicYears/{id}'] = ['handler' => ['SchoolLive\Controllers\AcademicController', 'updateAcademicYear'], 'roles' => ['super_admin','client_admin']];
+    $this->routes['DELETE']['/api/academic/DeleteAcademicYears/{id}'] = ['handler' => ['SchoolLive\Controllers\AcademicController', 'deleteAcademicYear'], 'roles' => ['super_admin','client_admin']];
 
     // Academic calendar: weekly offs, holidays, reports
     $this->routes['GET']['/api/academic/getWeeklyOffs'] = ['handler' => ['SchoolLive\Controllers\AcademicController', 'getWeeklyOffs'], 'roles' => true];
-    $this->routes['POST']['/api/academic/setWeeklyOffs'] = ['handler' => ['SchoolLive\Controllers\AcademicController', 'setWeeklyOffs'], 'roles' => true];
+    $this->routes['POST']['/api/academic/setWeeklyOffs'] = ['handler' => ['SchoolLive\Controllers\AcademicController', 'setWeeklyOffs'], 'roles' => ['super_admin','client_admin']];
     $this->routes['GET']['/api/academic/getHolidays'] = ['handler' => ['SchoolLive\Controllers\AcademicController', 'getHolidays'], 'roles' => true];
-    $this->routes['POST']['/api/academic/createHoliday'] = ['handler' => ['SchoolLive\Controllers\AcademicController', 'createHoliday'], 'roles' => true];
-    $this->routes['POST']['/api/academic/createHolidayRange'] = ['handler' => ['SchoolLive\Controllers\AcademicController', 'createHolidayRange'], 'roles' => true];
-    $this->routes['DELETE']['/api/academic/deleteHoliday/{id}'] = ['handler' => ['SchoolLive\Controllers\AcademicController', 'deleteHoliday'], 'roles' => true];
-    $this->routes['PUT']['/api/academic/updateHoliday/{id}'] = ['handler' => ['SchoolLive\Controllers\AcademicController', 'updateHoliday'], 'roles' => true];
+    $this->routes['POST']['/api/academic/createHoliday'] = ['handler' => ['SchoolLive\Controllers\AcademicController', 'createHoliday'], 'roles' => ['super_admin','client_admin']];
+    $this->routes['POST']['/api/academic/createHolidayRange'] = ['handler' => ['SchoolLive\Controllers\AcademicController', 'createHolidayRange'], 'roles' => ['super_admin','client_admin']];
+    $this->routes['DELETE']['/api/academic/deleteHoliday/{id}'] = ['handler' => ['SchoolLive\Controllers\AcademicController', 'deleteHoliday'], 'roles' => ['super_admin','client_admin']];
+    $this->routes['PUT']['/api/academic/updateHoliday/{id}'] = ['handler' => ['SchoolLive\Controllers\AcademicController', 'updateHoliday'], 'roles' => ['super_admin','client_admin']];
     $this->routes['GET']['/api/academic/getWeeklyReport'] = ['handler' => ['SchoolLive\Controllers\AcademicController', 'getWeeklyReport'], 'roles' => true];
     $this->routes['GET']['/api/academic/monthlyWorkingDays'] = ['handler' => ['SchoolLive\Controllers\AcademicController', 'getMonthlyWorkingDays'], 'roles' => true];
 
     $this->routes['GET']['/api/academic/getClasses'] = ['handler' => ['SchoolLive\Controllers\ClassSectionController', 'getClasses'], 'roles' => true];
-    $this->routes['POST']['/api/academic/CreateClasses'] = ['handler' => ['SchoolLive\Controllers\ClassSectionController', 'createClass'], 'roles' => true];
-    $this->routes['GET']['/api/academic/classes/{id}'] = ['handler' => ['SchoolLive\Controllers\ClassSectionController', 'getClass'], 'roles' => null];
-    $this->routes['PUT']['/api/academic/classes/{id}'] = ['handler' => ['SchoolLive\Controllers\ClassSectionController', 'updateClass'], 'roles' => true];
-    $this->routes['DELETE']['/api/academic/classes/{id}'] = ['handler' => ['SchoolLive\Controllers\ClassSectionController', 'deleteClass'], 'roles' => true];
+    $this->routes['POST']['/api/academic/CreateClasses'] = ['handler' => ['SchoolLive\Controllers\ClassSectionController', 'createClass'], 'roles' => ['super_admin','client_admin']];
+    $this->routes['GET']['/api/academic/classes/{id}'] = ['handler' => ['SchoolLive\Controllers\ClassSectionController', 'getClass'], 'roles' => true];
+    $this->routes['PUT']['/api/academic/classes/{id}'] = ['handler' => ['SchoolLive\Controllers\ClassSectionController', 'updateClass'], 'roles' => ['super_admin','client_admin']];
+    $this->routes['DELETE']['/api/academic/classes/{id}'] = ['handler' => ['SchoolLive\Controllers\ClassSectionController', 'deleteClass'], 'roles' => ['super_admin','client_admin']];
 
     // Sections routes
     $this->routes['GET']['/api/academic/sections'] = ['handler' => ['SchoolLive\Controllers\ClassSectionController', 'getSections'], 'roles' => true];
-    $this->routes['POST']['/api/academic/sections'] = ['handler' => ['SchoolLive\Controllers\ClassSectionController', 'createSection'], 'roles' => true];
+    $this->routes['POST']['/api/academic/sections'] = ['handler' => ['SchoolLive\Controllers\ClassSectionController', 'createSection'], 'roles' => ['super_admin','client_admin']];
     $this->routes['GET']['/api/academic/sections/{id}'] = ['handler' => ['SchoolLive\Controllers\ClassSectionController', 'getSection'], 'roles' => true];
-    $this->routes['PUT']['/api/academic/sections/{id}'] = ['handler' => ['SchoolLive\Controllers\ClassSectionController', 'updateSection'], 'roles' => true];
-    $this->routes['DELETE']['/api/academic/sections/{id}'] = ['handler' => ['SchoolLive\Controllers\ClassSectionController', 'deleteSection'], 'roles' => true];
+    $this->routes['PUT']['/api/academic/sections/{id}'] = ['handler' => ['SchoolLive\Controllers\ClassSectionController', 'updateSection'], 'roles' => ['super_admin','client_admin']];
+    $this->routes['DELETE']['/api/academic/sections/{id}'] = ['handler' => ['SchoolLive\Controllers\ClassSectionController', 'deleteSection'], 'roles' => ['super_admin','client_admin']];
 
     // Dashboard summary (authenticated)
     $this->routes['GET']['/api/dashboard/summary'] = ['handler' => ['SchoolLive\Controllers\DashboardController', 'summary'], 'roles' => true];
@@ -92,7 +92,7 @@ class Router {
         // Users endpoints (profiles and user management)
         $this->routes['GET']['/api/users'] = ['handler' => ['SchoolLive\\Controllers\\UsersController', 'list'], 'roles' => true];
         $this->routes['GET']['/api/users/{id}'] = ['handler' => ['SchoolLive\\Controllers\\UsersController', 'get'], 'roles' => true];
-        $this->routes['POST']['/api/users'] = ['handler' => ['SchoolLive\\Controllers\\UsersController', 'create'], 'roles' => true];
+        $this->routes['POST']['/api/users'] = ['handler' => ['SchoolLive\\Controllers\\UsersController', 'create'], 'roles' => ['super_admin','client_admin']];
         $this->routes['PUT']['/api/users/{id}'] = ['handler' => ['SchoolLive\\Controllers\\UsersController', 'update'], 'roles' => true];
         $this->routes['DELETE']['/api/users/{id}'] = ['handler' => ['SchoolLive\\Controllers\\UsersController', 'delete'], 'roles' => true];
         $this->routes['GET']['/api/profile'] = ['handler' => ['SchoolLive\\Controllers\\UsersController', 'profile'], 'roles' => true];
@@ -243,8 +243,7 @@ class Router {
 
     private function callHandler($handler, $params = [], $roles = null) {
         // Enforce authentication centrally when a route indicates auth is required.
-        // Note: the router no longer enforces role membership; controllers or
-        // other middleware should handle any finer-grained authorization.
+        // Role arrays enforce membership; controllers enforce resource ownership.
         if ($roles !== null) {
             // If a boolean true is used, treat it as "require login" and call the AuthMiddleware handle()
             if ($roles === true) {
@@ -263,7 +262,7 @@ class Router {
                 if (!call_user_func($authAuthenticate)) {
                     return;
                 }
-                // Intentionally do not check user role membership here.
+                if (!is_array($roles) || !\SchoolLive\Middleware\AuthMiddleware::requireRole($roles)) return;
             }
         }
 

@@ -10,7 +10,12 @@ use SchoolLive\Core\Router;
 
 // Set headers
 header('Content-Type: application/json');
-header('Access-Control-Allow-Origin: *');
+$origin = $_SERVER['HTTP_ORIGIN'] ?? '';
+$allowedOrigins = array_filter(array_map('trim', explode(',', getenv('CORS_ALLOWED_ORIGINS') ?: 'https://www.schoollive.in,https://schoollive.in')));
+if ($origin !== '' && in_array($origin, $allowedOrigins, true)) {
+    header('Access-Control-Allow-Origin: ' . $origin);
+    header('Vary: Origin');
+}
 // Allow PATCH as well so API endpoints using HTTP PATCH (e.g., toggle status) pass CORS preflight
 header('Access-Control-Allow-Methods: GET, POST, PUT, PATCH, DELETE, OPTIONS');
 header('Access-Control-Allow-Headers: Content-Type, Authorization, X-Requested-With');
@@ -23,7 +28,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
 
 // Set error reporting for development
 error_reporting(E_ALL);
-ini_set('display_errors', 1);
+ini_set('display_errors', '0');
 
 // Handle errors and exceptions
 set_error_handler(function($severity, $message, $file, $line) {
@@ -32,12 +37,8 @@ set_error_handler(function($severity, $message, $file, $line) {
 
 set_exception_handler(function($exception) {
     http_response_code(500);
-    echo json_encode([
-        'success' => false,
-        'message' => 'Internal server error: ' . $exception->getMessage(),
-        'file' => $exception->getFile(),
-        'line' => $exception->getLine()
-    ]);
+    error_log('Unhandled API exception: ' . get_class($exception));
+    echo json_encode(['success' => false, 'message' => 'Internal server error']);
 });
 
 // Welcome message: show in CLI, or return a JSON welcome for GET / requests
@@ -64,10 +65,10 @@ if (php_sapi_name() === 'cli') {
 try {
     $router = new Router();
     $router->dispatch();
-} catch (Exception $e) {
+} catch (Throwable $e) {
     http_response_code(500);
     echo json_encode([
         'success' => false,
-        'message' => 'Server error: ' . $e->getMessage()
+        'message' => 'Internal server error'
     ]);
 }

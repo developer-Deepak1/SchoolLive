@@ -11,6 +11,7 @@ import { SkeletonModule } from 'primeng/skeleton';
 import { RippleModule } from 'primeng/ripple';
 import { BaseChartDirective } from 'ng2-charts';
 import { ChartConfiguration, ChartOptions, Chart, Plugin } from 'chart.js';
+import { AuthService } from '@/services/auth.service';
 import { UserService } from '@/services/user.service';
 import { StudentsService } from '../services/students.service';
 import { EmployeesService } from '../services/employees.service';
@@ -40,7 +41,7 @@ export class ProfileSetting implements OnInit {
   // reactive form for change password
   changePasswordForm!: FormGroup;
 
-  constructor(private userService: UserService, private students: StudentsService, private employees: EmployeesService, private profileService: ProfileService, private msg: MessageService, private http: HttpClient) {}
+  constructor(private auth: AuthService, private userService: UserService, private students: StudentsService, private employees: EmployeesService, private profileService: ProfileService, private msg: MessageService, private http: HttpClient) {}
 
   ngOnInit(): void {
     this.initForm();
@@ -51,7 +52,7 @@ export class ProfileSetting implements OnInit {
   private initForm() {
     this.changePasswordForm = new FormBuilder().group({
       oldPassword: ['', Validators.required],
-      newPassword: ['', [Validators.required, Validators.minLength(6)]],
+      newPassword: ['', [Validators.required, Validators.minLength(12), Validators.maxLength(72)]],
       confirmPassword: ['', Validators.required]
     }, { validators: this.passwordsMatchValidator });
   }
@@ -68,6 +69,6 @@ export class ProfileSetting implements OnInit {
     const userId = this.userService.getUserId();
     if (!userId) { this.msg.add({ severity: 'error', summary: 'Error', detail: 'User not available' }); return; }
     const vals = this.changePasswordForm.value;
-    this.profileService.changePassword(userId, vals.oldPassword, vals.newPassword).subscribe({ next: (res:any) => { this.msg.add({ severity: 'success', summary: 'Success', detail: 'Password changed' }); this.changePasswordForm.reset(); }, error: (err:any) => { const detail = err?.error?.message || err?.message || 'Failed to change password'; this.msg.add({ severity: 'error', summary: 'Error', detail }); } });
+    this.profileService.changePassword(userId, vals.oldPassword, vals.newPassword).subscribe({ next: (res:any) => { this.msg.add({ severity: 'success', summary: 'Success', detail: 'Password changed' }); this.changePasswordForm.reset(); this.auth.logout(); }, error: (err:any) => { const detail = err?.error?.message || err?.message || 'Failed to change password'; this.msg.add({ severity: 'error', summary: 'Error', detail }); } });
   }
 }

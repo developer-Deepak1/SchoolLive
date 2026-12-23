@@ -89,7 +89,7 @@ class AcademicModel extends Model {
     }
 
     public function getAcademicYearById($id, $active = 1) {
-        $query = "SELECT AcademicYearID, AcademicYearName, StartDate, EndDate, Status, IFNULL(IsActive, TRUE) AS IsActive
+        $query = "SELECT AcademicYearID, AcademicYearName, SchoolID, StartDate, EndDate, Status, IFNULL(IsActive, TRUE) AS IsActive
                   FROM " . $this->table . " 
                   WHERE AcademicYearID = :id";
         if ($active !== null) {
@@ -145,10 +145,11 @@ class AcademicModel extends Model {
         }
         
         // Fallback: find academic year covering today's date
-    $query2 = "SELECT *, IFNULL(IsActive, TRUE) AS IsActive FROM " . $this->table . " WHERE StartDate <= CURDATE() AND EndDate >= CURDATE()";
+    $query2 = "SELECT *, IFNULL(IsActive, TRUE) AS IsActive FROM " . $this->table . " WHERE SchoolID = :school AND StartDate <= CURDATE() AND EndDate >= CURDATE()";
     if ($active !== null) $query2 .= " AND IFNULL(IsActive, TRUE) = :active";
     $query2 .= " LIMIT 1";
     $stmt2 = $this->conn->prepare($query2);
+    $stmt2->bindValue(':school', $schoolId);
     if ($active !== null) $stmt2->bindParam(':active', $active);
     $stmt2->execute();
     $row2 = $stmt2->fetch();
@@ -157,10 +158,11 @@ class AcademicModel extends Model {
         }
 
         // Final fallback: most recent academic year
-    $query3 = "SELECT *, IFNULL(IsActive, TRUE) AS IsActive FROM " . $this->table . "";
-        if ($active !== null) $query3 .= " WHERE IFNULL(IsActive, TRUE) = :active";
+    $query3 = "SELECT *, IFNULL(IsActive, TRUE) AS IsActive FROM " . $this->table . " WHERE SchoolID = :school";
+        if ($active !== null) $query3 .= " AND IFNULL(IsActive, TRUE) = :active";
         $query3 .= " ORDER BY StartDate DESC LIMIT 1";
         $stmt3 = $this->conn->prepare($query3);
+        $stmt3->bindValue(':school', $schoolId);
         if ($active !== null) $stmt3->bindParam(':active', $active);
         $stmt3->execute();
         return $stmt3->fetch();
@@ -169,9 +171,10 @@ class AcademicModel extends Model {
     public function deleteAcademicYear($id, $schoolId, $deletedBy = null) {
         // Soft-delete: set IsActive = 0 instead of physical delete
         // First check if the academic year exists and get its status
-        $query = "SELECT AcademicYearID, Status, IFNULL(IsActive, TRUE) AS IsActive FROM " . $this->table . " WHERE AcademicYearID = :id LIMIT 1";
+        $query = "SELECT AcademicYearID, Status, IFNULL(IsActive, TRUE) AS IsActive FROM " . $this->table . " WHERE AcademicYearID = :id AND SchoolID = :school LIMIT 1";
         $stmt = $this->conn->prepare($query);
         $stmt->bindParam(':id', $id);
+        $stmt->bindValue(':school', $schoolId);
         $stmt->execute();
         $academicYear = $stmt->fetch();
 
@@ -182,17 +185,17 @@ class AcademicModel extends Model {
         $currentacademicYear = $this->getCurrentAcademicYear($schoolId);
         
         // Prevent soft-deleting the current active academic year
-        if (strtolower($academicYear['Status']) === 'active' && $academicYear['AcademicYearID'] == $currentacademicYear['AcademicYearID']) {
+        if (strtolower($academicYear['Status']) === 'active' && $academicYear['AcademicYearID'] == ($currentacademicYear['AcademicYearID'] ?? null)) {
             return ['success' => false, 'message' => 'Cannot delete active academic year. Please change status first.'];
         }
 
         $updateQuery = "UPDATE " . $this->table . " SET IsActive = 0, UpdatedAt = :updated_at";
-        $params = [':id' => $id, ':updated_at' => date('Y-m-d H:i:s')];
+        $params = [':id' => $id, ':school' => $schoolId, ':updated_at' => date('Y-m-d H:i:s')];
         if ($deletedBy) {
             $updateQuery .= ", UpdatedBy = :updated_by";
             $params[':updated_by'] = $deletedBy;
         }
-        $updateQuery .= " WHERE AcademicYearID = :id";
+        $updateQuery .= " WHERE AcademicYearID = :id AND SchoolID = :school";
 
         $updateStmt = $this->conn->prepare($updateQuery);
         if ($updateStmt->execute($params)) {

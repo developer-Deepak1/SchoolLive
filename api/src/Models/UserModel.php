@@ -155,6 +155,33 @@ class UserModel extends Model {
         return $this->update($id, $mappedData);
     }
 
+    public function findAuthById($id) {
+        $stmt = $this->conn->prepare("SELECT u.*, r.RoleName, s.SchoolName, s.IsActive AS SchoolActive
+            FROM Tx_Users u JOIN Tm_Roles r ON u.RoleID = r.RoleID
+            LEFT JOIN Tm_Schools s ON u.SchoolID = s.SchoolID WHERE u.UserID = :id LIMIT 1");
+        $stmt->execute([':id' => $id]);
+        return $stmt->fetch();
+    }
+
+    public function roleName($id) {
+        $stmt = $this->conn->prepare("SELECT RoleName FROM Tm_Roles WHERE RoleID = :id");
+        $stmt->execute([':id' => $id]);
+        return $stmt->fetchColumn();
+    }
+
+    public function listScoped($schoolId, $roleId, $isActive) {
+        $sql = "SELECT u.UserID, u.Username, u.FirstName, u.MiddleName, u.LastName,
+            u.EmailID, u.ContactNumber, u.IsActive, u.SchoolID, u.RoleID, r.RoleName
+            FROM Tx_Users u JOIN Tm_Roles r ON u.RoleID = r.RoleID WHERE 1=1";
+        $params = [];
+        foreach (['SchoolID' => $schoolId, 'RoleID' => $roleId, 'IsActive' => $isActive] as $field => $value) {
+            if ($value !== null) { $sql .= " AND u.$field = :$field"; $params[":$field"] = $value; }
+        }
+        $stmt = $this->conn->prepare($sql);
+        $stmt->execute($params);
+        return $stmt->fetchAll();
+    }
+
     public function findByEmail($email) {
         $query = "SELECT u.*, r.RoleName, r.RoleDisplayName, s.SchoolName 
                   FROM " . $this->table . " u 
@@ -270,7 +297,7 @@ class UserModel extends Model {
     // Override findById to exclude password
     public function findById($id) {
         $query = "SELECT u.UserID, u.Username, u.FirstName, u.MiddleName, u.LastName, 
-                         u.EmailID, u.ContactNumber, u.IsActive, u.CreatedAt, u.UpdatedAt,
+                         u.EmailID, u.ContactNumber, u.IsActive, u.SchoolID, u.RoleID, u.CreatedAt, u.UpdatedAt,
                          r.RoleName, r.RoleDisplayName, s.SchoolName 
                   FROM " . $this->table . " u 
                   LEFT JOIN Tm_Roles r ON u.RoleID = r.RoleID

@@ -63,6 +63,7 @@ class ClassSectionModel extends Model {
             unset($data['is_active']);
         }
 
+        $data = array_intersect_key($data, array_flip(['ClassName','ClassCode','Stream','MaxStrength','Status','IsActive','UpdatedAt','UpdatedBy']));
         $fields = array_keys($data);
         $setClause = array_map(function($field) { return $field . ' = :' . $field; }, $fields);
 
@@ -93,7 +94,7 @@ class ClassSectionModel extends Model {
     }
 
     public function getAllClasses($academic_year_id = null, $school_id = null, $active = 1) {
-        $query = "SELECT c.ClassID,c.ClassName,c.ClassCode,c.Stream,c.MaxStrength,c.SchoolID,c.Status, ay.AcademicYearName, IFNULL(c.IsActive, TRUE) AS IsActive
+        $query = "SELECT c.ClassID,c.ClassName,c.ClassCode,c.Stream,c.MaxStrength,c.SchoolID,c.AcademicYearID,c.Status, ay.AcademicYearName, IFNULL(c.IsActive, TRUE) AS IsActive
           FROM Tx_Classes c
           INNER JOIN Tm_AcademicYears ay ON c.AcademicYearID = ay.AcademicYearID";
 
@@ -131,7 +132,7 @@ class ClassSectionModel extends Model {
     }
 
     public function getClassById($id, $active = 1) {
-        $query = "SELECT c.ClassID,c.ClassName,c.ClassCode,c.Stream,c.MaxStrength,c.SchoolID,c.Status, ay.AcademicYearName, IFNULL(c.IsActive, TRUE) AS IsActive
+        $query = "SELECT c.ClassID,c.ClassName,c.ClassCode,c.Stream,c.MaxStrength,c.SchoolID,c.AcademicYearID,c.Status, ay.AcademicYearName, IFNULL(c.IsActive, TRUE) AS IsActive
           FROM Tx_Classes c
           INNER JOIN Tm_AcademicYears ay ON c.AcademicYearID = ay.AcademicYearID
           WHERE c.ClassID = :id";
@@ -277,6 +278,7 @@ class ClassSectionModel extends Model {
             unset($data[$key]);
         }
 
+        $data = array_intersect_key($data, array_flip(['SectionName','MaxStrength','Status','IsActive','UpdatedAt','UpdatedBy']));
         $fields = array_keys($data);
         if (empty($fields)) {
             return false; // nothing to update

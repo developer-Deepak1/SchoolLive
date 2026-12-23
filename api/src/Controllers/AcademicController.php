@@ -2,7 +2,7 @@
 namespace SchoolLive\Controllers;
 
 use SchoolLive\Models\AcademicModel;
-use SchoolLive\Middleware\AuthMiddleware;
+use SchoolLive\Middleware\TenantPolicy;
 use SchoolLive\Core\BaseController;
 
 class AcademicController extends BaseController {
@@ -11,6 +11,21 @@ class AcademicController extends BaseController {
     public function __construct() {
     parent::__construct();
     $this->academicModel = new AcademicModel();
+    }
+
+    private function ownsYear(array $user, $id): bool {
+        $row = $this->academicModel->getAcademicYearById($id, null);
+        if ($row && TenantPolicy::sameSchool($user, $row['SchoolID'])) return true;
+        $this->fail('Invalid academic year for school',403); return false;
+    }
+
+    private function setSchool(array $user, array &$input): bool {
+        if (!TenantPolicy::sameSchool($user, $input['SchoolID'] ?? $user['school_id'] ?? null)) {
+            $this->fail('Forbidden',403); return false;
+        }
+        $input['SchoolID'] = $user['school_id'];
+        $input['CreatedBy'] = $user['username'];
+        return true;
     }
 
     // Academic Years Methods
@@ -36,12 +51,7 @@ class AcademicController extends BaseController {
 
     $currentyear = $this->academicModel->getCurrentAcademicYear($currentUser['school_id']);
 
-        if (!isset($input['CreatedBy'])) {
-            $input['CreatedBy'] = $currentUser['username'];
-        }
-        if (!isset($input['SchoolID'])) {
-            $input['SchoolID'] = $currentUser['school_id'];
-        }
+        if (!$this->setSchool($currentUser, $input)) return;
 
         // Default new entries to 'Upcoming' so frontend can control activation
         if (!isset($input['Status'])) {
@@ -89,6 +99,7 @@ class AcademicController extends BaseController {
 
     $currentUser = $this->currentUser(); if(!$currentUser) return;
         
+        if (!$this->ownsYear($currentUser, $id)) return;
         // Set UpdatedBy to current user
         $input['UpdatedBy'] = $currentUser['username'];
 
@@ -141,6 +152,7 @@ class AcademicController extends BaseController {
             if ($d < 1 || $d > 7) { $this->fail('Day values must be integers between 1 and 7',400); return; }
         }
 
+        if (!$this->ownsYear($currentUser, $input['AcademicYearID'])) return;
         $ok = $this->academicModel->setWeeklyOffs($currentUser['school_id'], $input['AcademicYearID'], $days, $currentUser['username']);
         if ($ok){
 
@@ -166,8 +178,7 @@ class AcademicController extends BaseController {
 
         if (!$this->ensure($input, ['AcademicYearID','Date','Title','Type'])) return;
 
-        $input['SchoolID'] = $input['SchoolID'] ?? $currentUser['school_id'];
-        $input['CreatedBy'] = $input['CreatedBy'] ?? $currentUser['username'];
+        if (!$this->setSchool($currentUser, $input) || !$this->ownsYear($currentUser, $input['AcademicYearID'])) return;
 
         $res = $this->academicModel->createHoliday($input);
         if ($res) { $holiday = $this->academicModel->getHolidayById($res); $this->ok('Holiday created successfully', $holiday); }
@@ -188,8 +199,7 @@ class AcademicController extends BaseController {
         if (strtotime($start) === false || strtotime($end) === false) { $this->fail('Invalid date format for StartDate or EndDate',400); return; }
         if (strtotime($start) > strtotime($end)) { $this->fail('StartDate must be <= EndDate',400); return; }
 
-        $input['SchoolID'] = $input['SchoolID'] ?? $currentUser['school_id'];
-        $input['CreatedBy'] = $input['CreatedBy'] ?? $currentUser['username'];
+        if (!$this->setSchool($currentUser, $input) || !$this->ownsYear($currentUser, $input['AcademicYearID'])) return;
 
         $res = $this->academicModel->createHolidayRange($input);
         if ($res !== false) {
@@ -204,6 +214,8 @@ class AcademicController extends BaseController {
     $id = $this->requireKey($params,'id','Holiday ID'); if($id===null) return;
     $currentUser = $this->currentUser(); if(!$currentUser) return;
 
+    $holiday = $this->academicModel->getHolidayById($id);
+    if (!$holiday || !TenantPolicy::sameSchool($currentUser, $holiday['SchoolID'])) { $this->fail('Forbidden',403); return; }
     $result = $this->academicModel->deleteHoliday($id,$currentUser['school_id'], $currentUser['username']);
     if ($result) { $this->ok('Holiday deleted successfully'); }
     else { $this->fail('Failed to delete holiday',500); }
@@ -215,6 +227,9 @@ class AcademicController extends BaseController {
     $input = $this->input();
     $currentUser = $this->currentUser(); if(!$currentUser) return;
 
+        $holiday = $this->academicModel->getHolidayById($id);
+        if (!$holiday || !TenantPolicy::sameSchool($currentUser, $holiday['SchoolID'])) { $this->fail('Forbidden',403); return; }
+        if (isset($input['AcademicYearID']) && !$this->ownsYear($currentUser, $input['AcademicYearID'])) return;
         // allowed fields: Date, Title, Type, AcademicYearID
         $updatePayload = [];
         if (isset($input['Date'])) $updatePayload['Date'] = $input['Date'];
