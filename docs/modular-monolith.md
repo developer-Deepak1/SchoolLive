@@ -16,3 +16,9 @@
 6. Consolidate shared abstractions when multiple real modules use them; avoid empty scaffolding or mandatory caching/queues without measured need.
 
 Legacy controllers/models still implement the other eight domains. The route registry split alone is not a full migration, security certification or proof of scalability. Existing missing student reset implementation is unchanged. Do not deploy before environment configuration, credential rotation, synthetic integration and acceptance tests.
+
+## Batch 2 — Student admission vertical slice
+- Admission controller delegates to StudentAdmissionService and an injected admission repository. Student and user models use the same PDO connection, so account and student inserts, generated username update and final read happen in one transaction.
+- Validate school, academic year, class and section ownership before creating any account. No fallback to global academic year 1.
+- Preserve the existing response shape and username format; generate an independent random initial password. Full activation/reset expiry and forced change remain open; don't deploy with unrotated legacy credentials.
+- SQLite memory fixture exercises commit, rollback, tenant/class/year rejection, role checks and hashed random passwords. It tests the real repository SQL with a minimal schema but does not replace MySQL integration and frontend acceptance testing.
