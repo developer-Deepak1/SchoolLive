@@ -1,0 +1,18 @@
+# Modular monolith migration — batch 1
+
+## Implemented
+- Split the routing registry into nine domain modules: Authentication, Academics, Dashboards, Students, Employees, Users, Schools, Attendance and Fees.
+- Keep HTTP dispatch, authentication and authorization enforcement in the common router/middleware.
+- Preserve all 103 existing endpoints, HTTP methods, authorization metadata and legacy fee aliases. The Schools endpoints now use the module controller; existing controller/model class names remain compatibility adapters.
+- Schools is the reference vertical slice: HTTP controller -> service (authorization/use cases) -> injectable repository interface -> PDO repository. Domain service tests use an in-memory fake without a database.
+- All route contracts are snapshotted from pre-migration main, with the intentional Schools handler namespace change. No schema changes, frontend API URL changes, dependency additions or deployment steps.
+
+## Next migration batches
+1. Students/Employees: enrollment and user-creation services with a shared PDO transaction and tenant-aware linked records; fix deterministic credentials and reset flow.
+2. Authentication/Users: session lifecycle and credential policies with tests.
+3. Academic/Attendance: tenant-aware use cases and query boundaries.
+4. Fees: transactional ledger/payment operations, idempotency, ownership and reconciliation.
+5. Infrastructure: incremental migrations, isolated MySQL integration tests, backup/restore, observability, load tests.
+6. Consolidate shared abstractions when multiple real modules use them; avoid empty scaffolding or mandatory caching/queues without measured need.
+
+Legacy controllers/models still implement the other eight domains. The route registry split alone is not a full migration, security certification or proof of scalability. Existing missing student reset implementation is unchanged. Do not deploy before environment configuration, credential rotation, synthetic integration and acceptance tests.

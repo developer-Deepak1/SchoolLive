@@ -1,0 +1,792 @@
+{
+  "DELETE /api/academic/DeleteAcademicYears/{id}": {
+    "handler": [
+      "SchoolLive\\Controllers\\AcademicController",
+      "deleteAcademicYear"
+    ],
+    "roles": [
+      "super_admin",
+      "client_admin"
+    ]
+  },
+  "DELETE /api/academic/classes/{id}": {
+    "handler": [
+      "SchoolLive\\Controllers\\ClassSectionController",
+      "deleteClass"
+    ],
+    "roles": [
+      "super_admin",
+      "client_admin"
+    ]
+  },
+  "DELETE /api/academic/deleteHoliday/{id}": {
+    "handler": [
+      "SchoolLive\\Controllers\\AcademicController",
+      "deleteHoliday"
+    ],
+    "roles": [
+      "super_admin",
+      "client_admin"
+    ]
+  },
+  "DELETE /api/academic/sections/{id}": {
+    "handler": [
+      "SchoolLive\\Controllers\\ClassSectionController",
+      "deleteSection"
+    ],
+    "roles": [
+      "super_admin",
+      "client_admin"
+    ]
+  },
+  "DELETE /api/employee/attendance/requests/{id}": {
+    "handler": [
+      "SchoolLive\\Controllers\\EmployeeAttendanceController",
+      "cancelRequest"
+    ],
+    "roles": true
+  },
+  "DELETE /api/employees/{id}": {
+    "handler": [
+      "SchoolLive\\Controllers\\EmployeesController",
+      "delete"
+    ],
+    "roles": [
+      "super_admin",
+      "client_admin"
+    ]
+  },
+  "DELETE /api/fee-management/fines/{id}": {
+    "handler": [
+      "SchoolLive\\Controllers\\FeeManagementController",
+      "deleteFinePolicy"
+    ],
+    "roles": true
+  },
+  "DELETE /api/fines/{id}": {
+    "handler": [
+      "SchoolLive\\Controllers\\FeeManagementController",
+      "deleteFinePolicy"
+    ],
+    "roles": true
+  },
+  "DELETE /api/students/{id}": {
+    "handler": [
+      "SchoolLive\\Controllers\\StudentController",
+      "delete"
+    ],
+    "roles": [
+      "super_admin",
+      "client_admin"
+    ]
+  },
+  "DELETE /api/users/{id}": {
+    "handler": [
+      "SchoolLive\\Controllers\\UsersController",
+      "delete"
+    ],
+    "roles": true
+  },
+  "GET /api/academic/classes/{id}": {
+    "handler": [
+      "SchoolLive\\Controllers\\ClassSectionController",
+      "getClass"
+    ],
+    "roles": true
+  },
+  "GET /api/academic/getAcademicYears": {
+    "handler": [
+      "SchoolLive\\Controllers\\AcademicController",
+      "getAcademicYears"
+    ],
+    "roles": true
+  },
+  "GET /api/academic/getClasses": {
+    "handler": [
+      "SchoolLive\\Controllers\\ClassSectionController",
+      "getClasses"
+    ],
+    "roles": true
+  },
+  "GET /api/academic/getHolidays": {
+    "handler": [
+      "SchoolLive\\Controllers\\AcademicController",
+      "getHolidays"
+    ],
+    "roles": true
+  },
+  "GET /api/academic/getWeeklyOffs": {
+    "handler": [
+      "SchoolLive\\Controllers\\AcademicController",
+      "getWeeklyOffs"
+    ],
+    "roles": true
+  },
+  "GET /api/academic/getWeeklyReport": {
+    "handler": [
+      "SchoolLive\\Controllers\\AcademicController",
+      "getWeeklyReport"
+    ],
+    "roles": true
+  },
+  "GET /api/academic/monthlyWorkingDays": {
+    "handler": [
+      "SchoolLive\\Controllers\\AcademicController",
+      "getMonthlyWorkingDays"
+    ],
+    "roles": true
+  },
+  "GET /api/academic/sections": {
+    "handler": [
+      "SchoolLive\\Controllers\\ClassSectionController",
+      "getSections"
+    ],
+    "roles": true
+  },
+  "GET /api/academic/sections/{id}": {
+    "handler": [
+      "SchoolLive\\Controllers\\ClassSectionController",
+      "getSection"
+    ],
+    "roles": true
+  },
+  "GET /api/attendance": {
+    "handler": [
+      "SchoolLive\\Controllers\\AttendanceController",
+      "list"
+    ],
+    "roles": true
+  },
+  "GET /api/attendance/monthly": {
+    "handler": [
+      "SchoolLive\\Controllers\\AttendanceController",
+      "monthly"
+    ],
+    "roles": true
+  },
+  "GET /api/dashboard/student": {
+    "handler": [
+      "SchoolLive\\Controllers\\StudentDashboardController",
+      "summary"
+    ],
+    "roles": true
+  },
+  "GET /api/dashboard/student/monthlyAttendance": {
+    "handler": [
+      "SchoolLive\\Controllers\\StudentDashboardController",
+      "getMonthlyAttendance"
+    ],
+    "roles": true
+  },
+  "GET /api/dashboard/summary": {
+    "handler": [
+      "SchoolLive\\Controllers\\DashboardController",
+      "summary"
+    ],
+    "roles": true
+  },
+  "GET /api/dashboard/teacher": {
+    "handler": [
+      "SchoolLive\\Controllers\\TeacherDashboardController",
+      "getMonthlyAttendance"
+    ],
+    "roles": true
+  },
+  "GET /api/employee/attendance/details": {
+    "handler": [
+      "SchoolLive\\Controllers\\EmployeeAttendanceController",
+      "getAttendanceDetails"
+    ],
+    "roles": true
+  },
+  "GET /api/employee/attendance/leaveReason": {
+    "handler": [
+      "SchoolLive\\Controllers\\EmployeeAttendanceController",
+      "getLeaveReason"
+    ],
+    "roles": true
+  },
+  "GET /api/employee/attendance/monthly": {
+    "handler": [
+      "SchoolLive\\Controllers\\EmployeeAttendanceController",
+      "monthly"
+    ],
+    "roles": true
+  },
+  "GET /api/employee/attendance/requests": {
+    "handler": [
+      "SchoolLive\\Controllers\\EmployeeAttendanceController",
+      "listRequests"
+    ],
+    "roles": true
+  },
+  "GET /api/employee/attendance/status": {
+    "handler": [
+      "SchoolLive\\Controllers\\EmployeeAttendanceController",
+      "getEmployeeStatusToday"
+    ],
+    "roles": true
+  },
+  "GET /api/employee/attendance/today": {
+    "handler": [
+      "SchoolLive\\Controllers\\EmployeeAttendanceController",
+      "getEmployeeAttendanceForDate"
+    ],
+    "roles": true
+  },
+  "GET /api/employee/attendance/user-details": {
+    "handler": [
+      "SchoolLive\\Controllers\\EmployeeAttendanceController",
+      "getUserAttendanceDetails"
+    ],
+    "roles": true
+  },
+  "GET /api/employees": {
+    "handler": [
+      "SchoolLive\\Controllers\\EmployeesController",
+      "list"
+    ],
+    "roles": true
+  },
+  "GET /api/employees/{id}": {
+    "handler": [
+      "SchoolLive\\Controllers\\EmployeesController",
+      "get"
+    ],
+    "roles": true
+  },
+  "GET /api/fee-management/fees": {
+    "handler": [
+      "SchoolLive\\Controllers\\FeeManagementController",
+      "listFees"
+    ],
+    "roles": true
+  },
+  "GET /api/fee-management/fees/{id}": {
+    "handler": [
+      "SchoolLive\\Controllers\\FeeManagementController",
+      "getFee"
+    ],
+    "roles": true
+  },
+  "GET /api/fee-management/fines": {
+    "handler": [
+      "SchoolLive\\Controllers\\FeeManagementController",
+      "listFinePolicies"
+    ],
+    "roles": true
+  },
+  "GET /api/fee-management/students/{id}/dues": {
+    "handler": [
+      "SchoolLive\\Controllers\\FeeManagementController",
+      "getStudentDues"
+    ],
+    "roles": true
+  },
+  "GET /api/fee-management/students/{id}/ledger": {
+    "handler": [
+      "SchoolLive\\Controllers\\FeeManagementController",
+      "getStudentLedger"
+    ],
+    "roles": true
+  },
+  "GET /api/fee-management/students/{id}/monthly": {
+    "handler": [
+      "SchoolLive\\Controllers\\FeeManagementController",
+      "getStudentMonthlyPlan"
+    ],
+    "roles": true
+  },
+  "GET /api/fee-management/students/{id}/plan": {
+    "handler": [
+      "SchoolLive\\Controllers\\FeeManagementController",
+      "getStudentFeePlan"
+    ],
+    "roles": true
+  },
+  "GET /api/fees/list": {
+    "handler": [
+      "SchoolLive\\Controllers\\FeeManagementController",
+      "listFees"
+    ],
+    "roles": true
+  },
+  "GET /api/fees/student/{id}/dues": {
+    "handler": [
+      "SchoolLive\\Controllers\\FeeManagementController",
+      "getStudentDues"
+    ],
+    "roles": true
+  },
+  "GET /api/fees/student/{id}/ledger": {
+    "handler": [
+      "SchoolLive\\Controllers\\FeeManagementController",
+      "getStudentLedger"
+    ],
+    "roles": true
+  },
+  "GET /api/fees/student/{id}/monthly": {
+    "handler": [
+      "SchoolLive\\Controllers\\FeeManagementController",
+      "getStudentMonthlyPlan"
+    ],
+    "roles": true
+  },
+  "GET /api/fees/student/{id}/plan": {
+    "handler": [
+      "SchoolLive\\Controllers\\FeeManagementController",
+      "getStudentFeePlan"
+    ],
+    "roles": true
+  },
+  "GET /api/fees/{id}": {
+    "handler": [
+      "SchoolLive\\Controllers\\FeeManagementController",
+      "getFee"
+    ],
+    "roles": true
+  },
+  "GET /api/fines": {
+    "handler": [
+      "SchoolLive\\Controllers\\FeeManagementController",
+      "listFinePolicies"
+    ],
+    "roles": true
+  },
+  "GET /api/getEmployeeId": {
+    "handler": [
+      "SchoolLive\\Controllers\\EmployeesController",
+      "getEmployeeId"
+    ],
+    "roles": true
+  },
+  "GET /api/getUserId": {
+    "handler": [
+      "SchoolLive\\Controllers\\UsersController",
+      "getUserId"
+    ],
+    "roles": true
+  },
+  "GET /api/profile": {
+    "handler": [
+      "SchoolLive\\Controllers\\UsersController",
+      "profile"
+    ],
+    "roles": true
+  },
+  "GET /api/roles": {
+    "handler": "callable",
+    "roles": true
+  },
+  "GET /api/schools/by-user/{userId}": {
+    "handler": [
+      "SchoolLive\\Modules\\Schools\\Controllers\\SchoolsController",
+      "getByUser"
+    ],
+    "roles": true
+  },
+  "GET /api/schools/{id}": {
+    "handler": [
+      "SchoolLive\\Modules\\Schools\\Controllers\\SchoolsController",
+      "get"
+    ],
+    "roles": true
+  },
+  "GET /api/students": {
+    "handler": [
+      "SchoolLive\\Controllers\\StudentController",
+      "list"
+    ],
+    "roles": true
+  },
+  "GET /api/students/getStudentId": {
+    "handler": [
+      "SchoolLive\\Controllers\\StudentController",
+      "getStudentId"
+    ],
+    "roles": true
+  },
+  "GET /api/students/{id}": {
+    "handler": [
+      "SchoolLive\\Controllers\\StudentController",
+      "get"
+    ],
+    "roles": true
+  },
+  "GET /api/users": {
+    "handler": [
+      "SchoolLive\\Controllers\\UsersController",
+      "list"
+    ],
+    "roles": true
+  },
+  "GET /api/users/{id}": {
+    "handler": [
+      "SchoolLive\\Controllers\\UsersController",
+      "get"
+    ],
+    "roles": true
+  },
+  "PATCH /api/fee-management/fees/{id}/status": {
+    "handler": [
+      "SchoolLive\\Controllers\\FeeManagementController",
+      "toggleFeeStatus"
+    ],
+    "roles": true
+  },
+  "PATCH /api/fees/{id}/status": {
+    "handler": [
+      "SchoolLive\\Controllers\\FeeManagementController",
+      "toggleFeeStatus"
+    ],
+    "roles": true
+  },
+  "POST /api/academic/CreateAcademicYears": {
+    "handler": [
+      "SchoolLive\\Controllers\\AcademicController",
+      "createAcademicYear"
+    ],
+    "roles": [
+      "super_admin",
+      "client_admin"
+    ]
+  },
+  "POST /api/academic/CreateClasses": {
+    "handler": [
+      "SchoolLive\\Controllers\\ClassSectionController",
+      "createClass"
+    ],
+    "roles": [
+      "super_admin",
+      "client_admin"
+    ]
+  },
+  "POST /api/academic/createHoliday": {
+    "handler": [
+      "SchoolLive\\Controllers\\AcademicController",
+      "createHoliday"
+    ],
+    "roles": [
+      "super_admin",
+      "client_admin"
+    ]
+  },
+  "POST /api/academic/createHolidayRange": {
+    "handler": [
+      "SchoolLive\\Controllers\\AcademicController",
+      "createHolidayRange"
+    ],
+    "roles": [
+      "super_admin",
+      "client_admin"
+    ]
+  },
+  "POST /api/academic/sections": {
+    "handler": [
+      "SchoolLive\\Controllers\\ClassSectionController",
+      "createSection"
+    ],
+    "roles": [
+      "super_admin",
+      "client_admin"
+    ]
+  },
+  "POST /api/academic/setWeeklyOffs": {
+    "handler": [
+      "SchoolLive\\Controllers\\AcademicController",
+      "setWeeklyOffs"
+    ],
+    "roles": [
+      "super_admin",
+      "client_admin"
+    ]
+  },
+  "POST /api/attendance": {
+    "handler": [
+      "SchoolLive\\Controllers\\AttendanceController",
+      "save"
+    ],
+    "roles": true
+  },
+  "POST /api/auth/login": {
+    "handler": [
+      "SchoolLive\\Controllers\\LoginController",
+      "login"
+    ],
+    "roles": null
+  },
+  "POST /api/auth/refresh": {
+    "handler": [
+      "SchoolLive\\Controllers\\LoginController",
+      "refresh"
+    ],
+    "roles": null
+  },
+  "POST /api/employee/attendance/requests/create": {
+    "handler": [
+      "SchoolLive\\Controllers\\EmployeeAttendanceController",
+      "createRequest"
+    ],
+    "roles": true
+  },
+  "POST /api/employee/attendance/requests/{id}/approve": {
+    "handler": [
+      "SchoolLive\\Controllers\\EmployeeAttendanceController",
+      "approveRequest"
+    ],
+    "roles": true
+  },
+  "POST /api/employee/attendance/requests/{id}/reject": {
+    "handler": [
+      "SchoolLive\\Controllers\\EmployeeAttendanceController",
+      "rejectRequest"
+    ],
+    "roles": true
+  },
+  "POST /api/employee/attendance/signin": {
+    "handler": [
+      "SchoolLive\\Controllers\\EmployeeAttendanceController",
+      "signIn"
+    ],
+    "roles": true
+  },
+  "POST /api/employee/attendance/signout": {
+    "handler": [
+      "SchoolLive\\Controllers\\EmployeeAttendanceController",
+      "signOut"
+    ],
+    "roles": true
+  },
+  "POST /api/employees": {
+    "handler": [
+      "SchoolLive\\Controllers\\EmployeesController",
+      "create"
+    ],
+    "roles": [
+      "super_admin",
+      "client_admin"
+    ]
+  },
+  "POST /api/employees/{id}/reset-password": {
+    "handler": [
+      "SchoolLive\\Controllers\\EmployeesController",
+      "resetPassword"
+    ],
+    "roles": [
+      "super_admin",
+      "client_admin"
+    ]
+  },
+  "POST /api/fee-management/fees": {
+    "handler": [
+      "SchoolLive\\Controllers\\FeeManagementController",
+      "createFee"
+    ],
+    "roles": true
+  },
+  "POST /api/fee-management/fines": {
+    "handler": [
+      "SchoolLive\\Controllers\\FeeManagementController",
+      "createFinePolicy"
+    ],
+    "roles": true
+  },
+  "POST /api/fee-management/payments": {
+    "handler": [
+      "SchoolLive\\Controllers\\FeeManagementController",
+      "recordPayments"
+    ],
+    "roles": true
+  },
+  "POST /api/fee-management/students/{id}/assign": {
+    "handler": [
+      "SchoolLive\\Controllers\\FeeManagementController",
+      "assignStudentFee"
+    ],
+    "roles": true
+  },
+  "POST /api/fee-management/students/{id}/monthly/ensure": {
+    "handler": [
+      "SchoolLive\\Controllers\\FeeManagementController",
+      "ensureStudentMonthly"
+    ],
+    "roles": true
+  },
+  "POST /api/fees/create": {
+    "handler": [
+      "SchoolLive\\Controllers\\FeeManagementController",
+      "createFee"
+    ],
+    "roles": true
+  },
+  "POST /api/fees/payments": {
+    "handler": [
+      "SchoolLive\\Controllers\\FeeManagementController",
+      "recordPayments"
+    ],
+    "roles": true
+  },
+  "POST /api/fees/student/{id}/assign": {
+    "handler": [
+      "SchoolLive\\Controllers\\FeeManagementController",
+      "assignStudentFee"
+    ],
+    "roles": true
+  },
+  "POST /api/fees/student/{id}/monthly/ensure": {
+    "handler": [
+      "SchoolLive\\Controllers\\FeeManagementController",
+      "ensureStudentMonthly"
+    ],
+    "roles": true
+  },
+  "POST /api/fines": {
+    "handler": [
+      "SchoolLive\\Controllers\\FeeManagementController",
+      "createFinePolicy"
+    ],
+    "roles": true
+  },
+  "POST /api/students": {
+    "handler": [
+      "SchoolLive\\Controllers\\StudentController",
+      "create"
+    ],
+    "roles": [
+      "super_admin",
+      "client_admin"
+    ]
+  },
+  "POST /api/students/admission": {
+    "handler": [
+      "SchoolLive\\Controllers\\StudentController",
+      "admission"
+    ],
+    "roles": [
+      "super_admin",
+      "client_admin"
+    ]
+  },
+  "POST /api/students/{id}/reset-password": {
+    "handler": [
+      "SchoolLive\\Controllers\\StudentController",
+      "resetPassword"
+    ],
+    "roles": [
+      "super_admin",
+      "client_admin"
+    ]
+  },
+  "POST /api/users": {
+    "handler": [
+      "SchoolLive\\Controllers\\UsersController",
+      "create"
+    ],
+    "roles": [
+      "super_admin",
+      "client_admin"
+    ]
+  },
+  "POST /api/users/changepassword": {
+    "handler": [
+      "SchoolLive\\Controllers\\LoginController",
+      "changePassword"
+    ],
+    "roles": true
+  },
+  "PUT /api/academic/UpdateAcademicYears/{id}": {
+    "handler": [
+      "SchoolLive\\Controllers\\AcademicController",
+      "updateAcademicYear"
+    ],
+    "roles": [
+      "super_admin",
+      "client_admin"
+    ]
+  },
+  "PUT /api/academic/classes/{id}": {
+    "handler": [
+      "SchoolLive\\Controllers\\ClassSectionController",
+      "updateClass"
+    ],
+    "roles": [
+      "super_admin",
+      "client_admin"
+    ]
+  },
+  "PUT /api/academic/sections/{id}": {
+    "handler": [
+      "SchoolLive\\Controllers\\ClassSectionController",
+      "updateSection"
+    ],
+    "roles": [
+      "super_admin",
+      "client_admin"
+    ]
+  },
+  "PUT /api/academic/updateHoliday/{id}": {
+    "handler": [
+      "SchoolLive\\Controllers\\AcademicController",
+      "updateHoliday"
+    ],
+    "roles": [
+      "super_admin",
+      "client_admin"
+    ]
+  },
+  "PUT /api/employees/{id}": {
+    "handler": [
+      "SchoolLive\\Controllers\\EmployeesController",
+      "update"
+    ],
+    "roles": [
+      "super_admin",
+      "client_admin"
+    ]
+  },
+  "PUT /api/fee-management/fees/{id}": {
+    "handler": [
+      "SchoolLive\\Controllers\\FeeManagementController",
+      "updateFee"
+    ],
+    "roles": true
+  },
+  "PUT /api/fee-management/fines/{id}": {
+    "handler": [
+      "SchoolLive\\Controllers\\FeeManagementController",
+      "updateFinePolicy"
+    ],
+    "roles": true
+  },
+  "PUT /api/fees/update/{id}": {
+    "handler": [
+      "SchoolLive\\Controllers\\FeeManagementController",
+      "updateFee"
+    ],
+    "roles": true
+  },
+  "PUT /api/fines/{id}": {
+    "handler": [
+      "SchoolLive\\Controllers\\FeeManagementController",
+      "updateFinePolicy"
+    ],
+    "roles": true
+  },
+  "PUT /api/students/{id}": {
+    "handler": [
+      "SchoolLive\\Controllers\\StudentController",
+      "update"
+    ],
+    "roles": [
+      "super_admin",
+      "client_admin"
+    ]
+  },
+  "PUT /api/users/{id}": {
+    "handler": [
+      "SchoolLive\\Controllers\\UsersController",
+      "update"
+    ],
+    "roles": true
+  }
+}
