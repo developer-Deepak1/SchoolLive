@@ -7,6 +7,7 @@ date_default_timezone_set('Asia/Kolkata');
 ini_set('date.timezone', 'Asia/Kolkata');
 
 use SchoolLive\Core\Router;
+use SchoolLive\Core\Response;
 
 // Set headers
 header('Content-Type: application/json');
@@ -36,9 +37,7 @@ set_error_handler(function($severity, $message, $file, $line) {
 });
 
 set_exception_handler(function($exception) {
-    http_response_code(500);
-    error_log('Unhandled API exception: ' . get_class($exception));
-    echo json_encode(['success' => false, 'message' => 'Internal server error']);
+    Response::serverError(500, $exception);
 });
 
 // Welcome message: show in CLI, or return a JSON welcome for GET / requests
@@ -66,9 +65,5 @@ try {
     $router = new Router();
     $router->dispatch();
 } catch (Throwable $e) {
-    http_response_code(500);
-    echo json_encode([
-        'success' => false,
-        'message' => 'Internal server error'
-    ]);
+    Response::serverError(500, $e);
 }

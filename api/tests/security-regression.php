@@ -5,6 +5,7 @@ use Firebase\JWT\JWT;
 use SchoolLive\Middleware\AuthMiddleware as Auth;
 use SchoolLive\Middleware\TenantPolicy as Policy;
 use SchoolLive\Core\Router;
+use SchoolLive\Core\Response;
 
 putenv('JWT_SECRET=' . str_repeat('test-only-', 8));
 $count = 0;
@@ -13,6 +14,24 @@ function check($condition, $name) {
     if (!$condition) { fwrite(STDERR, "FAIL: $name\n"); exit(1); }
     $count++; echo "PASS: $name\n";
 }
+
+// Capture HTTP-style responses before the first test writes to stdout.
+ob_start();
+Response::error('Fixture SQL and internal path', 500, ['secret' => 'fixture-value']);
+$serverError = json_decode(ob_get_clean(), true);
+$serverStatus = http_response_code();
+ob_start();
+Response::serverError(503, new RuntimeException('Fixture exception details'));
+$exceptionError = json_decode(ob_get_clean(), true);
+$exceptionStatus = http_response_code();
+ob_start();
+Response::error('Invalid input', 400, ['missing' => ['name']]);
+$validationError = json_decode(ob_get_clean(), true);
+$validationStatus = http_response_code();
+check($serverStatus === 500 && $serverError['message'] === 'Internal server error' && !isset($serverError['data']), 'controller 5xx details redacted');
+check($exceptionStatus === 503 && $exceptionError['message'] === 'Internal server error', 'exception 5xx details redacted');
+check(preg_match('/^[a-f0-9]{32}$/D', $serverError['correlationId']) === 1 && $serverError['correlationId'] !== $exceptionError['correlationId'], 'server error references unique and opaque');
+check($validationStatus === 400 && $validationError['message'] === 'Invalid input' && $validationError['data']['missing'] === ['name'], 'client validation details preserved');
 
 $actor = ['id'=>7, 'role'=>'client_admin', 'school_id'=>100];
 $account = ['UserID'=>7,'RoleName'=>'client_admin','SchoolID'=>100,'SchoolActive'=>1,'IsActive'=>1,'PasswordHash'=>password_hash('fixture-password', PASSWORD_DEFAULT)];
