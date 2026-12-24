@@ -61,7 +61,7 @@ $payment = fn($id)=>new PaymentRequestDto($id,25,'Cash',null,null,5);
 expectFeeDenied(fn()=>$fm->recordPayments([$payment(1),$payment(2)],100,10,'test'),404,'mixed school payment batch denied atomically');
 expectFeeDenied(fn()=>$fm->recordPayments([$payment(3)],100,10,'test'),404,'other academic year payment rejected');
 expectFeeDenied(fn()=>$fm->recordPayments([$payment(4)],100,10,'test'),404,'inconsistent foreign student ledger rejected');
-check(!$feeDb->inTransaction() && (int)$feeDb->query('SELECT COUNT(*) FROM Tx_student_fee_payments')->fetchColumn()===0 && (float)$feeDb->query('SELECT SUM(AmountPaid+DiscountAmount) FROM Tx_student_fees')->fetchColumn()===0,'rejected payments leave no mutations or transaction');
+check(!$feeDb->inTransaction() && (int)$feeDb->query('SELECT COUNT(*) FROM Tx_student_fee_payments')->fetchColumn()===0 && (float)$feeDb->query('SELECT SUM(AmountPaid+DiscountAmount) FROM Tx_student_fees')->fetchColumn()===0.0,'rejected payments leave no mutations or transaction');
 $fm->recordPayments([$payment(1)],100,10,'test');
 check((float)$feeDb->query('SELECT AmountPaid FROM Tx_student_fees WHERE StudentFeeID=1')->fetchColumn()===25.0,'same-school payment persisted');
 check((float)$feeDb->query('SELECT DiscountAmount FROM Tx_student_fees WHERE StudentFeeID=1')->fetchColumn()===5.0 && (int)$feeDb->query('SELECT COUNT(*) FROM Tx_student_fee_payments')->fetchColumn()===1,'same-school discount and payment recorded together');
