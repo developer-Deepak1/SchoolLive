@@ -15,7 +15,7 @@ export class TokenInterceptor implements HttpInterceptor {
         // Never send credentials to unrelated origins or recurse on login/refresh failures.
         const base = environment.baseURL.replace(/\/$/, '');
         if (!req.url.startsWith(base + '/api/') ||
-            req.url === base + '/api/auth/login' || req.url === base + '/api/auth/refresh' || req.url === base + '/api/auth/logout') {
+            req.url === base + '/api/public/school-registrations' || req.url === base + '/api/auth/login' || req.url === base + '/api/auth/refresh' || req.url === base + '/api/auth/logout') {
             return next.handle(req);
         }
         const token = this.auth.getToken();

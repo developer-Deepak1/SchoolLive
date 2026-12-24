@@ -64,8 +64,8 @@ export class Login {
                 if (this.auth.requiresPasswordChange()) { this.mustChange = true; return; }
                 this.password = '';
                 const params = new URLSearchParams(window.location.search);
-                const requested = params.get('returnUrl') || '/';
-                const returnUrl = requested.startsWith('/') && !requested.startsWith('//') ? requested : '/';
+                const requested = params.get('returnUrl') || '/dashboard';
+                const returnUrl = requested.startsWith('/') && !requested.startsWith('//') ? requested : '/dashboard';
                 this.router.navigateByUrl(returnUrl);
             },
             error: (err: any) => {

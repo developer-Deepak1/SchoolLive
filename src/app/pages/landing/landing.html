@@ -1,0 +1,30 @@
+<div class="site" id="home">
+  <header class="wrap nav">
+    <a href="#home" class="brand"><span class="brand-mark"><i class="pi pi-book"></i></span> School<span>Live</span></a>
+    <nav aria-label="Main navigation"><a href="#features">Features</a><a href="#pricing">Pricing</a><a href="#register">Register</a></nav>
+    <a routerLink="/auth/login" class="login">School login <i class="pi pi-arrow-right"></i></a>
+  </header>
+  <main>
+    <section class="wrap hero">
+      <div class="hero-copy">
+        <div class="eyebrow"><span></span> School management, made simple</div>
+        <h1>Better schools.<br>Less paperwork.<br><em>More time to teach.</em></h1>
+        <p>Bring students, staff, attendance and fees together in one easy-to-use school management system. Built for schools, available free of cost.</p>
+        <div class="actions"><a class="btn primary" href="#register">Register your school for free <i class="pi pi-arrow-right"></i></a><a class="btn secondary" href="#features">Explore features</a></div>
+        <div class="promise"><i class="pi pi-check-circle"></i> No setup fee <i class="pi pi-check-circle"></i> No monthly subscription</div>
+      </div>
+      <div class="visual" aria-label="Illustration of SchoolLive school dashboard">
+        <div class="mock">
+          <div class="mock-side"><span class="mini-brand"><i class="pi pi-book"></i> SchoolLive</span><div class="mock-active"><i class="pi pi-home"></i> Overview</div><div><i class="pi pi-users"></i> Students</div><div><i class="pi pi-calendar"></i> Attendance</div><div><i class="pi pi-wallet"></i> Fees</div><div><i class="pi pi-id-card"></i> Staff</div></div>
+          <div class="mock-main"><div class="mock-head"><div><small>SCHOOL DASHBOARD</small><strong>Good morning, Admin</strong></div><span class="avatar"><i class="pi pi-user"></i></span></div><div class="mock-cards"><div><i class="pi pi-users"></i><b>Students</b><small>Manage records</small></div><div><i class="pi pi-calendar"></i><b>Attendance</b><small>Daily tracking</small></div><div><i class="pi pi-wallet"></i><b>Fees</b><small>Payment records</small></div></div><div class="mock-panel"><strong>School operations</strong><div><i class="pi pi-check-circle"></i> Student records <span>Manage</span></div><div><i class="pi pi-check-circle"></i> Staff records <span>Manage</span></div><div><i class="pi pi-check-circle"></i> Academic setup <span>Manage</span></div></div></div>
+        </div>
+        <div class="visual-note"><i class="pi pi-check-circle"></i> One place for your school</div>
+        <small class="illustration">Illustrative dashboard preview</small>
+      </div>
+    </section>
+    <section class="features" id="features"><div class="wrap"><div class="section-head"><span class="kicker">WHAT YOU CAN DO</span><h2>Everything you need for everyday school management.</h2><p>Spend less time managing records and more time supporting your students.</p></div><div class="feature-grid"><article *ngFor="let feature of features"><span class="feature-icon"><i class="pi" [ngClass]="feature.icon"></i></span><h3>{{feature.title}}</h3><p>{{feature.description}}</p></article></div></div></section>
+    <section class="wrap pricing" id="pricing"><div><span class="kicker">SIMPLE PRICING</span><h2>Education deserves accessible technology.</h2><p>SchoolLive is free of cost for schools. No setup charge. No monthly subscription.</p><a href="#register" class="btn primary">Get started for free <i class="pi pi-arrow-right"></i></a></div><div class="price-card"><span>SchoolLive</span><div class="price">₹0 <small>/ month</small></div><ul><li><i class="pi pi-check"></i> Free school registration</li><li><i class="pi pi-check"></i> Student and staff management</li><li><i class="pi pi-check"></i> Attendance and fee management</li><li><i class="pi pi-check"></i> No subscription fees</li></ul></div></section>
+    <section class="registration" id="register"><div class="wrap registration-grid"><div><span class="kicker">GET STARTED</span><h2>Bring your school online.</h2><p>Submit your school's details. Our team will review your request before setting up your school account.</p><p class="existing">Already registered? <a routerLink="/auth/login">Log in to SchoolLive</a></p></div><form #registrationForm="ngForm" (ngSubmit)="submit(registrationForm)" class="registration-form"><h3>Register your school</h3><div *ngIf="success" role="status" class="success"><i class="pi pi-check-circle"></i> Your registration request has been received.</div><ng-container *ngIf="!success"><label>School name<input name="schoolName" [(ngModel)]="request.schoolName" required maxlength="150" autocomplete="organization"></label><label>Contact person<input name="contactName" [(ngModel)]="request.contactName" required maxlength="100" autocomplete="name"></label><div class="field-row"><label>Email<input name="email" type="email" email [(ngModel)]="request.email" required maxlength="254" autocomplete="email"></label><label>Phone<input name="phone" type="tel" [(ngModel)]="request.phone" required maxlength="25" pattern="[+0-9 ()-]{7,25}" autocomplete="tel"></label></div><label>City / district<input name="city" [(ngModel)]="request.city" maxlength="100" autocomplete="address-level2"></label><label class="consent"><input name="consent" type="checkbox" [(ngModel)]="request.consent" required> <span>I agree to be contacted about this registration. Do not include student information.</span></label><p *ngIf="error" role="alert" class="error">{{error}}</p><button class="btn primary" [disabled]="registrationForm.invalid || busy" type="submit">{{busy ? 'Submitting…' : 'Submit free registration'}} <i class="pi pi-arrow-right"></i></button></ng-container></form></div></section>
+  </main>
+  <footer class="wrap footer"><a href="#home" class="brand"><span class="brand-mark"><i class="pi pi-book"></i></span> School<span>Live</span></a><span>School management for every school.</span><a routerLink="/auth/login">School login</a></footer>
+</div>

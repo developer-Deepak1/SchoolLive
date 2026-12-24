@@ -16,7 +16,7 @@ import { AuthService } from '@/services/auth.service';
             <button class="layout-menu-button layout-topbar-action" (click)="layoutService.onMenuToggle()">
                 <i class="pi pi-bars"></i>
             </button>
-            <a class="layout-topbar-logo" routerLink="/">
+            <a class="layout-topbar-logo" routerLink="/dashboard">
                 <svg width="50" height="50" xmlns="http://www.w3.org/2000/svg">
                     <circle cx="25" cy="25" r="15" stroke="green" stroke-width="4" fill="yellow" />
                     Sorry, your browser does not support inline SVG.
