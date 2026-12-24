@@ -122,6 +122,11 @@ class Router {
             }
         }
 
+        if ($roles !== null && !empty(\SchoolLive\Middleware\AuthMiddleware::getCurrentUser()['first_login'])
+            && $handler !== [\SchoolLive\Controllers\LoginController::class, 'changePassword']) {
+            \SchoolLive\Core\Response::error('Change your temporary password before continuing',403);
+            return;
+        }
         if (is_array($handler)) {
             $controller = new $handler[0]();
             $method = $handler[1];

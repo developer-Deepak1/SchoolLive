@@ -1,1 +1,34 @@
-<p>all-school works!</p>
+<section class="card">
+  <div class="flex flex-wrap justify-between items-center gap-3 mb-5">
+    <h1 class="text-2xl font-semibold">Schools</h1>
+    <a routerLink="/features/add-school" class="px-4 py-2 rounded bg-primary text-white">Create school</a>
+  </div>
+  <p *ngIf="error" role="alert" class="text-red-600 mb-4">{{error}}</p>
+  <form (ngSubmit)="filter()" class="flex flex-wrap gap-3 mb-4">
+    <input name="search" [(ngModel)]="search" class="field" placeholder="Search name or code" aria-label="Search schools"/>
+    <select name="active" [(ngModel)]="active" class="field" aria-label="Status"><option value="">All statuses</option><option value="1">Active</option><option value="0">Inactive</option></select>
+    <button [disabled]="busy" class="px-4 py-2 rounded bg-primary text-white">Search</button>
+  </form>
+  <div *ngIf="busy" role="status">Loading…</div>
+  <div class="overflow-x-auto">
+    <table class="w-full text-left"><thead><tr><th>School</th><th>Code</th><th>Contact</th><th>Status</th><th>Action</th></tr></thead>
+      <tbody><tr *ngFor="let r of rows"><td>{{r.SchoolName}}</td><td>{{r.SchoolCode}}</td><td>{{r.Email || r.ContactNumber || '—'}}</td><td>{{r.IsActive == 1 ? 'Active' : 'Inactive'}}</td><td><button type="button" (click)="edit(r)" class="text-primary underline">Edit</button></td></tr></tbody>
+    </table>
+  </div>
+  <p *ngIf="!busy && rows.length===0" class="mt-4">No schools found.</p>
+  <div class="flex justify-between items-center mt-4"><button type="button" (click)="previous()" [disabled]="busy || page===1">Previous</button><span>Page {{page}} · {{total}} schools</span><button type="button" (click)="next()" [disabled]="busy || page*20>=total">Next</button></div>
+  <form *ngIf="editing" #f="ngForm" (ngSubmit)="save()" class="mt-6 border-t pt-4">
+    <h2 class="text-lg font-semibold mb-3">Edit school</h2>
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <label>School name<input name="name" class="field w-full" [(ngModel)]="editing.SchoolName" required maxlength="100"/></label>
+      <label>Code<input name="code" class="field w-full" [(ngModel)]="editing.SchoolCode" required maxlength="20"/></label>
+      <label>Email<input name="email" class="field w-full" [(ngModel)]="editing.Email" type="email"/></label>
+      <label>Contact<input name="contact" class="field w-full" [(ngModel)]="editing.ContactNumber" maxlength="15"/></label>
+      <label>Principal<input name="principal" class="field w-full" [(ngModel)]="editing.PrincipalName"/></label>
+      <label>Address<textarea name="address" class="field w-full" [(ngModel)]="editing.Address"></textarea></label>
+    </div>
+    <label class="flex gap-2 mt-4"><input name="activeEdit" type="checkbox" [(ngModel)]="editing.IsActive"/> Active school</label>
+    <p *ngIf="!editing.IsActive" class="text-orange-600 mt-2">Deactivation revokes school sessions without deleting records.</p>
+    <div class="flex gap-3 mt-4"><button type="submit" [disabled]="busy || f.invalid" class="px-4 py-2 rounded bg-primary text-white">Save</button><button type="button" (click)="editing=null">Cancel</button></div>
+  </form>
+</section>

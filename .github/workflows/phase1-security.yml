@@ -29,3 +29,29 @@ jobs:
       - name: Existing Angular specs
         if: success() || failure()
         run: npm test -- --watch=false --browsers=ChromeHeadless
+  mysql-migrations:
+    runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: fixture-only-mysql
+          MYSQL_DATABASE: schoollive_ci
+        ports: ['3306:3306']
+        options: --health-cmd="mysqladmin ping --silent" --health-interval=10s --health-timeout=5s --health-retries=10
+    env:
+      DB_HOST: 127.0.0.1
+      DB_PORT: 3306
+      DB_NAME: schoollive_ci
+      DB_USER: root
+      DB_PASSWORD: fixture-only-mysql
+    steps:
+      - uses: actions/checkout@v4
+      - name: Greenfield migration
+        run: php api/migrate.php
+      - name: MySQL integration smoke
+        run: php api/tests/migration-smoke.php
+      - name: Safe repeat migration on populated database
+        run: |
+          php api/migrate.php
+          mysql -h127.0.0.1 -uroot -pfixture-only-mysql schoollive_ci -N -e "SELECT COUNT(*) FROM Tm_Schools WHERE SchoolCode='CI-001'" | grep -x 1

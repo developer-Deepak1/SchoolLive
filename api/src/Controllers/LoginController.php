@@ -7,6 +7,7 @@ use SchoolLive\Models\AcademicModel;
 use SchoolLive\Models\EmployeeModel;
 use SchoolLive\Models\StudentModel;
 use SchoolLive\Core\BaseController;
+use SchoolLive\Modules\Authentication\SessionSecurity;
 
 class LoginController extends BaseController {
     private $userModel;
@@ -29,9 +30,16 @@ class LoginController extends BaseController {
         if (!is_string($input['password']) || !is_string($input['email'] ?? $input['username'] ?? null)) {
             $this->fail('Invalid credentials', 400); return;
         }
+        $identifier = trim($input['email'] ?? $input['username']);
+        if ($identifier === '' || strlen($identifier)>100 || strlen($input['password'])>72) { $this->fail('Invalid credentials',400); return; }
+        $security = new SessionSecurity($this->userModel->getPdo());
+        if (!$security->allowAttempt($identifier, $_SERVER['REMOTE_ADDR'] ?? 'unknown', time())) {
+            header('Retry-After: 900'); $this->fail('Too many login attempts. Try again later.',429); return;
+        }
         // Resolve user and validate credentials
         $user = $this->findUserByCredentials($input);
-        if (!$user || !$this->userModel->verifyPassword($input['password'], $user['PasswordHash'])) { $this->fail('Invalid credentials',401); return; }
+        $validPassword = password_verify($input['password'], $user['PasswordHash'] ?? '$2y$12$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy');
+        if (!$user || !$validPassword) { $this->fail('Invalid credentials',401); return; }
         if ($user['IsActive'] != 1) { $this->fail('Account is not active',403); return; }
 
         $user = $this->userModel->findAuthById($user['UserID']);
@@ -41,6 +49,9 @@ class LoginController extends BaseController {
             $this->fail('Account is not active', 403); return;
         }
 
+        if (!password_verify($input['password'], $user['PasswordHash']) || $security->temporaryExpired((int)$user['UserID'], time())) {
+            $this->fail('Invalid or expired credentials. Contact your administrator.',401); return;
+        }
         // Build payload and attach normalized fields
         $userData = $this->buildUserPayload($user);
         $userData = $this->attachAcademicYear($userData, $user['SchoolID']);
@@ -55,11 +66,15 @@ class LoginController extends BaseController {
             'school_id' => $userData['school_id'] ?? null,
             'AcademicYearID' => $userData['AcademicYearID'] ?? null,
             'username' => $userData['username'] ?? null,
-            'account_version' => AuthMiddleware::accountVersion($user)
+            'account_version' => AuthMiddleware::accountVersion($user),
+            'session_id' => bin2hex(random_bytes(32)),
+            'first_login' => (int)$user['IsFirstLogin'] === 1
         ];
 
         $accessToken = AuthMiddleware::generateToken($claims);
         $refreshToken = AuthMiddleware::generateRefreshToken($claims);
+        $security->create((int)$user['UserID'],$claims['session_id'],$refreshToken,time());
+        header('Cache-Control: no-store');
 
         $this->ok('Login successful', data: [
             'user' => $userData,
@@ -71,7 +86,7 @@ class LoginController extends BaseController {
 
     // Helper: find user by email or username
     private function findUserByCredentials(array $input) {
-        if (isset($input['email'])) return $this->userModel->findByEmail($input['email']);
+        if (isset($input['email'])) return $this->userModel->findUniqueEmailForLogin($input['email']);
         if (isset($input['username'])) return $this->userModel->findByUsername($input['username']);
         return null;
     }
@@ -184,21 +199,39 @@ class LoginController extends BaseController {
     if (!$userData) { $this->fail('Invalid or expired refresh token',401); return; }
 
         $user = $this->userModel->findAuthById($userData['id']);
-        if (!$user || !AuthMiddleware::accountMatches($userData, $user)) {
+        $security = new SessionSecurity($this->userModel->getPdo());
+        if (!$user || !AuthMiddleware::accountMatches($userData, $user) || empty($userData['session_id'])
+            || $security->temporaryExpired((int)$userData['id'],time())) {
             $this->fail('User account is no longer valid', 401); return;
         }
         $fresh = $this->attachCanonicalIds($this->attachAcademicYear($this->buildUserPayload($user), $user['SchoolID']), $user);
         $claims = array_intersect_key($fresh, array_flip(['id','resourceType','resourceId','role','school_id','AcademicYearID','username']));
         $claims['account_version'] = AuthMiddleware::accountVersion($user);
+        $claims['session_id'] = $userData['session_id'];
+        $claims['first_login'] = (int)$user['IsFirstLogin'] === 1;
 
     $newAccessToken = AuthMiddleware::generateToken($claims);
     $newRefreshToken = AuthMiddleware::generateRefreshToken($claims);
 
+    if (!$security->rotate((int)$user['UserID'],$claims['session_id'],$input['refresh_token'],$newRefreshToken,time())) {
+        $this->fail('Session expired',401); return;
+    }
+    header('Cache-Control: no-store');
     $this->ok('Token refreshed successfully', [
+        'user' => $fresh,
         'access_token' => $newAccessToken,
         'refresh_token' => $newRefreshToken,
         'token_type' => 'Bearer'
     ]);
+    }
+
+    public function logout() {
+        $token = $this->input()['refresh_token'] ?? null;
+        $claims = AuthMiddleware::validateRefreshToken($token);
+        if ($claims && !empty($claims['session_id'])) {
+            (new SessionSecurity($this->userModel->getPdo()))->revoke((int)$claims['id'],$claims['session_id'],time());
+        }
+        $this->ok('Logged out');
     }
 
     /**
@@ -233,7 +266,15 @@ class LoginController extends BaseController {
             if (!is_string($old) || $old === '') { $this->fail('Old password is required',status: 400); return; }
             if (!$this->userModel->verifyPassword($old, $userRow['PasswordHash'])) { $this->fail('Old password is incorrect',status: 400); return; }
             // Update to new password
-            $updated = $this->userModel->updatePassword($id, $new);
+            if (password_verify($new,$userRow['PasswordHash'])) { $this->fail('Choose a different password',400); return; }
+            $pdo=$this->userModel->getPdo(); $pdo->beginTransaction();
+            $stmt=$pdo->prepare('UPDATE Tx_Users SET PasswordHash=?,IsFirstLogin=0,UpdatedAt=CURRENT_TIMESTAMP WHERE UserID=? AND PasswordHash=?');
+            $stmt->execute([password_hash($new,PASSWORD_DEFAULT),$id,$userRow['PasswordHash']]);
+            $updated=$stmt->rowCount()===1;
+            if (!$updated) { $pdo->rollBack(); $this->fail('Credentials changed; sign in again',409); return; }
+            $security=new SessionSecurity($pdo);
+            $security->clearTemporary((int)$id); $security->revokeAll((int)$id,time());
+            $pdo->commit();
             if ($updated) {
                 $this->ok(message: 'Password changed');
             } else {
@@ -241,7 +282,8 @@ class LoginController extends BaseController {
             }
             return;
         } catch (\Throwable $ex) {
-            error_log('[LoginController::changePassword] ' . $ex->getMessage());
+            if (isset($pdo) && $pdo->inTransaction()) $pdo->rollBack();
+            error_log('[LoginController::changePassword] ' . get_class($ex));
             $this->fail('Server error while changing password',status: 500);
             return;
         }

@@ -1,1 +1,38 @@
-<p>add-school works!</p>
+<section class="card">
+  <h1 class="text-2xl font-semibold mb-4">Create school</h1>
+  <p *ngIf="error" role="alert" class="text-red-600 mb-4">{{error}}</p>
+  <div *ngIf="credentials; else entry" class="p-4 rounded border border-surface-200">
+    <h2 class="text-xl font-semibold">School created</h2>
+    <p>Share these credentials securely with the school administrator. They are shown only once and expire in 24 hours.</p>
+    <p class="mt-4">Username: <strong>{{credentials.username}}</strong></p>
+    <p>Temporary password: <strong class="break-all">{{credentials.password}}</strong></p>
+    <button type="button" class="mt-4 px-4 py-2 rounded bg-primary text-white" (click)="done()">Done</button>
+  </div>
+  <ng-template #entry>
+    <form #f="ngForm" (ngSubmit)="save()" class="space-y-6">
+      <h2 class="font-semibold text-lg">School information</h2>
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <label>School name<input name="SchoolName" [(ngModel)]="form.SchoolName" required maxlength="100" class="field"/></label>
+        <label>School code<input name="SchoolCode" [(ngModel)]="form.SchoolCode" required maxlength="20" class="field"/></label>
+        <label>School email<input name="Email" [(ngModel)]="form.Email" type="email" class="field"/></label>
+        <label>Contact number<input name="ContactNumber" [(ngModel)]="form.ContactNumber" maxlength="15" class="field"/></label>
+        <label>Principal name<input name="PrincipalName" [(ngModel)]="form.PrincipalName" class="field"/></label>
+        <label>Address<textarea name="Address" [(ngModel)]="form.Address" maxlength="1000" class="field"></textarea></label>
+      </div>
+      <h2 class="font-semibold text-lg">First school administrator</h2>
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <label>First name<input name="AdminFirstName" [(ngModel)]="form.AdminFirstName" required class="field"/></label>
+        <label>Last name<input name="AdminLastName" [(ngModel)]="form.AdminLastName" class="field"/></label>
+        <label>Username<input name="AdminUsername" [(ngModel)]="form.AdminUsername" required maxlength="50" class="field"/></label>
+        <label>Email<input name="AdminEmail" [(ngModel)]="form.AdminEmail" type="email" required class="field"/></label>
+      </div>
+      <h2 class="font-semibold text-lg">Academic year</h2>
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <label>Year name<input name="AcademicYearName" [(ngModel)]="form.AcademicYearName" required placeholder="2026-2027" class="field"/></label>
+        <label>Start date<input name="StartDate" [(ngModel)]="form.StartDate" required type="date" class="field"/></label>
+        <label>End date<input name="EndDate" [(ngModel)]="form.EndDate" required type="date" class="field"/></label>
+      </div>
+      <button type="submit" [disabled]="busy || f.invalid" class="px-4 py-2 rounded bg-primary text-white disabled:opacity-50">{{busy ? 'Creating…' : 'Create school'}}</button>
+    </form>
+  </ng-template>
+</section>

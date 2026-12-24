@@ -7,5 +7,5 @@ return [
     'secret_key' => $key,
     'algorithm' => 'HS256',
     'access_token_expiry' => 900,
-    'refresh_token_expiry' => 30 * 24 * 60 * 60
+    'refresh_token_expiry' => 7 * 24 * 60 * 60
 ];

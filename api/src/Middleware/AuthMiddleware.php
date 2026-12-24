@@ -4,6 +4,7 @@ namespace SchoolLive\Middleware;
 use Firebase\JWT\JWT;
 use Firebase\JWT\Key;
 use SchoolLive\Models\UserModel;
+use SchoolLive\Modules\Authentication\SessionSecurity;
 
 class AuthMiddleware {
     private static function config(): array {
@@ -60,8 +61,13 @@ class AuthMiddleware {
     }
 
     private static function accountStillValid(array $claims): bool {
-        $user = (new UserModel())->findAuthById($claims['id']);
-        return $user && self::accountMatches($claims, $user);
+        $model = new UserModel();
+        $user = $model->findAuthById($claims['id']);
+        $security = new SessionSecurity($model->getPdo());
+        return $user && self::accountMatches($claims, $user)
+            && (bool)($claims['first_login'] ?? false) === ((int)$user['IsFirstLogin'] === 1)
+            && !empty($claims['session_id']) && $security->valid((int)$claims['id'],$claims['session_id'],time())
+            && !$security->temporaryExpired((int)$claims['id'],time());
     }
 
     // Kept public for focused token validation tests without database access.
@@ -88,7 +94,7 @@ class AuthMiddleware {
         $config = self::config();
         return JWT::encode([
             'iss' => 'SchoolLive', 'iat' => time(), 'exp' => $expiry,
-            'type' => $type, 'data' => $claims
+            'type' => $type, 'jti' => bin2hex(random_bytes(16)), 'data' => $claims
         ], $config['secret_key'], $config['algorithm']);
     }
 

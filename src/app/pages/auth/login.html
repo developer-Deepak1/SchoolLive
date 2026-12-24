@@ -15,7 +15,8 @@
                             <!-- error message -->
                             <div *ngIf="error" class="mb-4 text-sm text-red-600">{{ error }}</div>
 
-                    <form #loginForm="ngForm" (ngSubmit)="signIn()">
+                    <p *ngIf="message" class="mb-4 text-green-700">{{message}}</p>
+                    <form *ngIf="!mustChange" #loginForm="ngForm" (ngSubmit)="signIn()">
                         <label for="username1" class="block text-surface-900 dark:text-surface-0 text-xl font-medium mb-2">Username / Email</label>
                         <input pInputText id="username1" name="username" type="text" placeholder="Username or email" class="w-full md:w-120 mb-2" [(ngModel)]="username" required #usernameModel="ngModel" />
                         <div *ngIf="usernameModel.invalid && (usernameModel.touched || loginForm.submitted)" class="mb-4 text-sm text-red-600">Username or email is required.</div>
@@ -24,15 +25,18 @@
                         <p-password id="password1" name="password" [(ngModel)]="password" placeholder="Password" [toggleMask]="true" styleClass="mb-2" [fluid]="true" [feedback]="false" required #passwordModel="ngModel"></p-password>
                         <div *ngIf="passwordModel.invalid && (passwordModel.touched || loginForm.submitted)" class="mb-4 text-sm text-red-600">Password is required.</div>
 
-                        <div class="flex items-center justify-between mt-2 mb-8 gap-8">
-                            <div class="flex items-center">
-                                <p-checkbox name="rememberme" [(ngModel)]="checked" id="rememberme1" binary class="mr-2"></p-checkbox>
-                                <label for="rememberme1">Remember me</label>
-                            </div>
-                            <!-- <span class="font-medium no-underline ml-2 text-right cursor-pointer text-primary">Forgot password?</span> -->
-                        </div>
-
-                        <p-button type="submit" label="Sign In" styleClass="w-full" [disabled]="loginForm.invalid"></p-button>
+                        <p-button type="submit" label="Sign In" styleClass="w-full" [disabled]="loginForm.invalid || busy"></p-button>
+                    </form>
+                    <form *ngIf="mustChange" (ngSubmit)="changePassword()" #changeForm="ngForm">
+                        <p class="mb-4">Set a new password before accessing SchoolLive (at least 12 characters).</p>
+                        <label class="block mb-2">Temporary password</label>
+                        <input pInputText name="current" type="password" autocomplete="current-password" [(ngModel)]="password" required class="w-full mb-3"/>
+                        <label class="block mb-2">New password</label>
+                        <input pInputText name="newPassword" type="password" autocomplete="new-password" [(ngModel)]="newPassword" required minlength="12" maxlength="72" class="w-full mb-3"/>
+                        <label class="block mb-2">Confirm new password</label>
+                        <input pInputText name="confirmation" type="password" autocomplete="new-password" [(ngModel)]="confirmation" required class="w-full mb-3"/>
+                        <p-button type="submit" label="Change password" styleClass="w-full" [disabled]="busy || changeForm.invalid || newPassword !== confirmation"></p-button>
+                        <button type="button" class="w-full mt-3" (click)="cancelChange()">Cancel and sign out</button>
                     </form>
                 </div>
             </div>

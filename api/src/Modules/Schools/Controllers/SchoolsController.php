@@ -39,4 +39,28 @@ class SchoolsController extends BaseController {
             $this->fail($e->getMessage(), $e->getCode());
         }
     }
+
+    private function administration(): \SchoolLive\Modules\Schools\Services\SchoolAdministration {
+        return new \SchoolLive\Modules\Schools\Services\SchoolAdministration((new \SchoolLive\Core\Database())->getConnection());
+    }
+    public function create($params = []) {
+        $actor=$this->currentUser(); if (!$actor) return;
+        try { header('Cache-Control: no-store'); $this->ok('School created',$this->administration()->create($actor,$this->input()),201); }
+        catch (SchoolLookupException $e) { $this->fail($e->getMessage(),$e->getCode()); }
+    }
+    public function list($params = []) {
+        $actor=$this->currentUser(); if (!$actor) return;
+        try { $this->ok('Schools retrieved',$this->administration()->list($actor,$_GET)); }
+        catch (SchoolLookupException $e) { $this->fail($e->getMessage(),$e->getCode()); }
+    }
+    public function update($params = []) {
+        $actor=$this->currentUser(); if (!$actor) return;
+        try { $this->ok('School updated',$this->administration()->update($actor,(int)$params['id'],$this->input())); }
+        catch (SchoolLookupException $e) { $this->fail($e->getMessage(),$e->getCode()); }
+    }
+    public function resetAdministrator($params = []) {
+        $actor=$this->currentUser(); if (!$actor) return;
+        try { header('Cache-Control: no-store'); $this->ok('Password reset',$this->administration()->resetAdministrator($actor,(int)$params['id'],(int)$params['userId'])); }
+        catch (\DomainException | SchoolLookupException $e) { $this->fail($e->getMessage(),$e->getCode()); }
+    }
 }

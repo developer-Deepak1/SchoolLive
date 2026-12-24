@@ -14,11 +14,26 @@ export class AuthService {
     private tokenKeys = ['authToken', 'token', 'jwt'];
     private userKey = 'user';
 
-    constructor(private router: Router, private http: HttpClient, private userService: UserService) {}
+    constructor(private router: Router, private http: HttpClient, private userService: UserService) {
+        for (const key of [...this.tokenKeys, 'refresh_token', this.userKey]) localStorage.removeItem(key);
+    }
+
+    requiresPasswordChange(): boolean {
+        try {
+            const part = this.getToken()?.split('.')[1];
+            if (!part) return false;
+            const raw = part.replace(/-/g, '+').replace(/_/g, '/');
+            return JSON.parse(atob(raw.padEnd(Math.ceil(raw.length / 4)*4,'='))).data?.first_login === true;
+        } catch { return false; }
+    }
+
+    changeTemporaryPassword(oldPassword: string, newPassword: string) {
+        return this.http.post(`${environment.baseURL}/api/users/changepassword`, {oldPassword,newPassword});
+    }
 
     getToken(): string | null {
         for (const k of this.tokenKeys) {
-            const v = localStorage.getItem(k);
+            const v = sessionStorage.getItem(k);
             if (v) return v;
         }
 
@@ -26,7 +41,7 @@ export class AuthService {
     }
 
     setToken(token: string, key: string = 'token') {
-        localStorage.setItem(key, token);
+        sessionStorage.setItem(key, token);
     }
 
     setUser(user: object | string) {
@@ -35,21 +50,23 @@ export class AuthService {
             this.userService.setUser(user as any);
         } catch (e) {
             const v = typeof user === 'string' ? user : JSON.stringify(user);
-            localStorage.setItem(this.userKey, v);
+            sessionStorage.setItem(this.userKey, v);
         }
     }
 
     logout(redirect: string = '/auth/login') {
+        const refresh = this.getRefreshToken();
+        if (refresh) this.http.post(`${environment.baseURL}/api/auth/logout`, {refresh_token: refresh}).subscribe({error: () => {}});
         // Remove known token keys
         for (const k of this.tokenKeys) {
-            localStorage.removeItem(k);
+            sessionStorage.removeItem(k);
         }
-        localStorage.removeItem('refresh_token');
+        sessionStorage.removeItem('refresh_token');
         // Clear user via UserService (notifies subscribers in same window)
         try {
             this.userService.clearUser();
         } catch (e) {
-            localStorage.removeItem(this.userKey);
+            sessionStorage.removeItem(this.userKey);
         }
 
         // Navigate to login
@@ -115,12 +132,14 @@ export class AuthService {
 
     login(payload: { username?: string; email?: string; password?: string }) {
         const url = `${environment.baseURL}/api/auth/login`;
+        const previous = this.getRefreshToken();
+        if (previous) this.http.post(`${environment.baseURL}/api/auth/logout`,{refresh_token:previous}).subscribe({error:()=>{}});
         // clear known tokens and user before attempting login; use UserService to notify subscribers
         for (const k of this.tokenKeys) {
-            localStorage.removeItem(k);
+            sessionStorage.removeItem(k);
         }
-        localStorage.removeItem('refresh_token');
-        try { this.userService.clearUser(); } catch (e) { localStorage.removeItem(this.userKey); }
+        sessionStorage.removeItem('refresh_token');
+        try { this.userService.clearUser(); } catch (e) { sessionStorage.removeItem(this.userKey); }
         return this.http.post(url, payload);
     }
 
@@ -128,7 +147,7 @@ export class AuthService {
      * Return the stored refresh token (if any).
      */
     getRefreshToken(): string | null {
-        return localStorage.getItem('refresh_token');
+        return sessionStorage.getItem('refresh_token');
     }
 
     /**
