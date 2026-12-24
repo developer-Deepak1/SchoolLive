@@ -3,6 +3,8 @@
 namespace SchoolLive\Controllers;
 
 use SchoolLive\Core\BaseController;
+use SchoolLive\Modules\Fees\FeeScope;
+use SchoolLive\Modules\Fees\FeeScopeException;
 use SchoolLive\DTO\FeeManagement\FeeRequestDto;
 use SchoolLive\DTO\FeeManagement\FinePolicyRequestDto;
 use SchoolLive\DTO\FeeManagement\PaymentRequestDto;
@@ -23,11 +25,13 @@ class FeeManagementController extends BaseController
         try {
             $user = $this->currentUser();
             if (!$user) { return; }
-            $schoolId = (int)($user['school_id'] ?? 1);
-            $ayId = (int)($user['academic_year_id'] ?? 1);
+            [$schoolId, $ayId] = FeeScope::context($user);
+            $this->model->validateYear($schoolId, $ayId);
             $fees = $this->model->listFees($schoolId, $ayId);
             $payload = array_map(static fn($fee) => $fee->toArray(), $fees);
             $this->ok('Fees retrieved successfully', $payload);
+        } catch (FeeScopeException $e) {
+            $this->fail($e->getMessage(), $e->getCode());
         } catch (\Throwable $e) {
             error_log('FeeManagementController::listFees - ' . $e->getMessage());
             $this->fail('Failed to fetch fees', 500);
@@ -42,13 +46,18 @@ class FeeManagementController extends BaseController
                 $this->fail('Invalid fee id', 400);
                 return;
             }
-            $this->currentUser(); // ensure auth; method sends error if unauthorized
-            $fee = $this->model->getFee($feeId);
+            $user = $this->currentUser();
+            if (!$user) { return; }
+            [$schoolId, $ayId] = FeeScope::context($user);
+            $this->model->validateYear($schoolId, $ayId);
+            $fee = $this->model->getFee($feeId, $schoolId, $ayId);
             if (!$fee) {
                 $this->fail('Fee not found', 404);
                 return;
             }
             $this->ok('Fee retrieved successfully', $fee->toArray());
+        } catch (FeeScopeException $e) {
+            $this->fail($e->getMessage(), $e->getCode());
         } catch (\Throwable $e) {
             error_log('FeeManagementController::getFee - ' . $e->getMessage());
             $this->fail('Failed to fetch fee', 500);
@@ -60,16 +69,18 @@ class FeeManagementController extends BaseController
         try {
             $user = $this->currentUser();
             if (!$user) { return; }
+            [$schoolId, $ayId] = FeeScope::context($user);
+            $this->model->validateYear($schoolId, $ayId);
             $payload = $this->input();
             $request = FeeRequestDto::fromArray($payload ?? []);
             if ($request->feeName === '') {
                 $this->fail('FeeName is required', 400);
                 return;
             }
-            $schoolId = (int)($user['school_id'] ?? 1);
-            $ayId = (int)($user['academic_year_id'] ?? 1);
             $fee = $this->model->createFee($request, $schoolId, $ayId, $user['username'] ?? 'System');
             $this->ok('Fee created successfully', $fee->toArray(), 201);
+        } catch (FeeScopeException $e) {
+            $this->fail($e->getMessage(), $e->getCode());
         } catch (\Throwable $e) {
             error_log('FeeManagementController::createFee - ' . $e->getMessage());
             $this->fail('Failed to create fee', 500);
@@ -86,9 +97,13 @@ class FeeManagementController extends BaseController
             }
             $user = $this->currentUser();
             if (!$user) { return; }
+            [$schoolId, $ayId] = FeeScope::context($user);
+            $this->model->validateYear($schoolId, $ayId);
             $request = FeeRequestDto::fromArray($this->input() ?? []);
-            $fee = $this->model->updateFee($feeId, $request, $user['username'] ?? 'System');
+            $fee = $this->model->updateFee($feeId, $schoolId, $ayId, $request, $user['username'] ?? 'System');
             $this->ok('Fee updated successfully', $fee->toArray());
+        } catch (FeeScopeException $e) {
+            $this->fail($e->getMessage(), $e->getCode());
         } catch (\Throwable $e) {
             error_log('FeeManagementController::updateFee - ' . $e->getMessage());
             $this->fail('Failed to update fee', 500);
@@ -116,8 +131,12 @@ class FeeManagementController extends BaseController
             }
             $user = $this->currentUser();
             if (!$user) { return; }
-            $fee = $this->model->toggleFeeStatus($feeId, $isActive, $user['username'] ?? 'System');
+            [$schoolId, $ayId] = FeeScope::context($user);
+            $this->model->validateYear($schoolId, $ayId);
+            $fee = $this->model->toggleFeeStatus($feeId, $schoolId, $ayId, $isActive, $user['username'] ?? 'System');
             $this->ok('Fee status updated successfully', $fee->toArray());
+        } catch (FeeScopeException $e) {
+            $this->fail($e->getMessage(), $e->getCode());
         } catch (\Throwable $e) {
             error_log('FeeManagementController::toggleFeeStatus - ' . $e->getMessage());
             $this->fail('Failed to update fee status', 500);
@@ -129,11 +148,13 @@ class FeeManagementController extends BaseController
         try {
             $user = $this->currentUser();
             if (!$user) { return; }
-            $schoolId = (int)($user['school_id'] ?? 1);
-            $ayId = (int)($user['academic_year_id'] ?? 1);
+            [$schoolId, $ayId] = FeeScope::context($user);
+            $this->model->validateYear($schoolId, $ayId);
             $policies = $this->model->listFinePolicies($schoolId, $ayId);
             $payload = array_map(static fn($policy) => $policy->toArray(), $policies);
             $this->ok('Fine policies fetched', $payload);
+        } catch (FeeScopeException $e) {
+            $this->fail($e->getMessage(), $e->getCode());
         } catch (\Throwable $e) {
             error_log('FeeManagementController::listFinePolicies - ' . $e->getMessage());
             $this->fail('Failed to fetch fine policies', 500);
@@ -145,11 +166,13 @@ class FeeManagementController extends BaseController
         try {
             $user = $this->currentUser();
             if (!$user) { return; }
+            [$schoolId, $ayId] = FeeScope::context($user);
+            $this->model->validateYear($schoolId, $ayId);
             $request = FinePolicyRequestDto::fromArray($this->input() ?? []);
-            $schoolId = (int)($user['school_id'] ?? 1);
-            $ayId = (int)($user['academic_year_id'] ?? 1);
             $policy = $this->model->createFinePolicy($request, $schoolId, $ayId, $user['username'] ?? 'System');
             $this->ok('Fine policy created', $policy->toArray(), 201);
+        } catch (FeeScopeException $e) {
+            $this->fail($e->getMessage(), $e->getCode());
         } catch (\Throwable $e) {
             error_log('FeeManagementController::createFinePolicy - ' . $e->getMessage());
             $this->fail('Failed to create fine policy', 500);
@@ -166,9 +189,13 @@ class FeeManagementController extends BaseController
             }
             $user = $this->currentUser();
             if (!$user) { return; }
+            [$schoolId, $ayId] = FeeScope::context($user);
+            $this->model->validateYear($schoolId, $ayId);
             $request = FinePolicyRequestDto::fromArray($this->input() ?? []);
-            $policy = $this->model->updateFinePolicy($policyId, $request, $user['username'] ?? 'System');
+            $policy = $this->model->updateFinePolicy($policyId, $schoolId, $ayId, $request, $user['username'] ?? 'System');
             $this->ok('Fine policy updated', $policy->toArray());
+        } catch (FeeScopeException $e) {
+            $this->fail($e->getMessage(), $e->getCode());
         } catch (\Throwable $e) {
             error_log('FeeManagementController::updateFinePolicy - ' . $e->getMessage());
             $this->fail('Failed to update fine policy', 500);
@@ -183,8 +210,14 @@ class FeeManagementController extends BaseController
                 $this->fail('Invalid fine policy id', 400);
                 return;
             }
-            $this->model->deleteFinePolicy($policyId);
+            $user = $this->currentUser();
+            if (!$user) { return; }
+            [$schoolId, $ayId] = FeeScope::context($user);
+            $this->model->validateYear($schoolId, $ayId);
+            $this->model->deleteFinePolicy($policyId, $schoolId, $ayId);
             $this->ok('Fine policy deleted', true);
+        } catch (FeeScopeException $e) {
+            $this->fail($e->getMessage(), $e->getCode());
         } catch (\Throwable $e) {
             error_log('FeeManagementController::deleteFinePolicy - ' . $e->getMessage());
             $this->fail('Failed to delete fine policy', 500);
@@ -196,6 +229,8 @@ class FeeManagementController extends BaseController
         try {
             $user = $this->currentUser();
             if (!$user) { return; }
+            [$schoolId, $ayId] = FeeScope::context($user);
+            $this->model->validateYear($schoolId, $ayId);
             $payload = $this->input();
             if (!$payload) {
                 $this->fail('Empty payload', 400);
@@ -209,10 +244,12 @@ class FeeManagementController extends BaseController
             } else {
                 $items[] = PaymentRequestDto::fromArray($payload);
             }
-            $responses = $this->model->recordPayments($items, $user['username'] ?? 'System');
+            $responses = $this->model->recordPayments($items, $schoolId, $ayId, $user['username'] ?? 'System');
             $this->ok('Payments processed', [
                 'items' => array_map(static fn($resp) => $resp->toArray(), $responses)
             ]);
+        } catch (FeeScopeException $e) {
+            $this->fail($e->getMessage(), $e->getCode());
         } catch (\Throwable $e) {
             error_log('FeeManagementController::recordPayments - ' . $e->getMessage());
             $this->fail('Failed to record payments', 500);
@@ -224,6 +261,8 @@ class FeeManagementController extends BaseController
         try {
             $user = $this->currentUser();
             if (!$user) { return; }
+            [$schoolId, $ayId] = FeeScope::context($user);
+            $this->model->validateYear($schoolId, $ayId);
             $studentId = is_array($params) ? (int)($params['id'] ?? 0) : (int)$params;
             if ($studentId <= 0) {
                 $this->fail('Invalid student id', 400);
@@ -233,9 +272,11 @@ class FeeManagementController extends BaseController
                 'only_due' => isset($_GET['only_due']) ? (bool)$_GET['only_due'] : false,
                 'include_paid' => isset($_GET['include_paid']) ? (bool)$_GET['include_paid'] : true,
             ];
-            $ledger = $this->model->getStudentLedger((int)($user['school_id'] ?? 1), (int)($user['academic_year_id'] ?? 1), $studentId, $filters);
+            $ledger = $this->model->getStudentLedger($schoolId, $ayId, $studentId, $filters);
             $payload = array_map(static fn($row) => $row->toArray(), $ledger);
             $this->ok('Ledger fetched', $payload);
+        } catch (FeeScopeException $e) {
+            $this->fail($e->getMessage(), $e->getCode());
         } catch (\Throwable $e) {
             error_log('FeeManagementController::getStudentLedger - ' . $e->getMessage());
             $this->fail('Failed to fetch ledger', 500);
@@ -247,14 +288,18 @@ class FeeManagementController extends BaseController
         try {
             $user = $this->currentUser();
             if (!$user) { return; }
+            [$schoolId, $ayId] = FeeScope::context($user);
+            $this->model->validateYear($schoolId, $ayId);
             $studentId = is_array($params) ? (int)($params['id'] ?? 0) : (int)$params;
             if ($studentId <= 0) {
                 $this->fail('Invalid student id', 400);
                 return;
             }
-            $dues = $this->model->getStudentDues((int)($user['school_id'] ?? 1), (int)($user['academic_year_id'] ?? 1), $studentId);
+            $dues = $this->model->getStudentDues($schoolId, $ayId, $studentId);
             $payload = array_map(static fn($row) => $row->toArray(), $dues);
             $this->ok('Dues fetched', $payload);
+        } catch (FeeScopeException $e) {
+            $this->fail($e->getMessage(), $e->getCode());
         } catch (\Throwable $e) {
             error_log('FeeManagementController::getStudentDues - ' . $e->getMessage());
             $this->fail('Failed to fetch dues', 500);
@@ -266,6 +311,8 @@ class FeeManagementController extends BaseController
         try {
             $user = $this->currentUser();
             if (!$user) { return; }
+            [$schoolId, $ayId] = FeeScope::context($user);
+            $this->model->validateYear($schoolId, $ayId);
             $studentId = is_array($params) ? (int)($params['id'] ?? 0) : (int)$params;
             if ($studentId <= 0) {
                 $this->fail('Invalid student id', 400);
@@ -273,9 +320,11 @@ class FeeManagementController extends BaseController
             }
             $year = isset($_GET['year']) ? (int)$_GET['year'] : (int)date('Y');
             $month = isset($_GET['month']) ? (int)$_GET['month'] : (int)date('n');
-            $plan = $this->model->getMonthlyPlan((int)($user['school_id'] ?? 1), (int)($user['academic_year_id'] ?? 1), $studentId, $year, $month);
+            $plan = $this->model->getMonthlyPlan($schoolId, $ayId, $studentId, $year, $month);
             $payload = array_map(static fn($row) => $row->toArray(), $plan);
             $this->ok('Monthly plan fetched', $payload);
+        } catch (FeeScopeException $e) {
+            $this->fail($e->getMessage(), $e->getCode());
         } catch (\Throwable $e) {
             error_log('FeeManagementController::getStudentMonthlyPlan - ' . $e->getMessage());
             $this->fail('Failed to fetch monthly plan', 500);
@@ -287,6 +336,8 @@ class FeeManagementController extends BaseController
         try {
             $user = $this->currentUser();
             if (!$user) { return; }
+            [$schoolId, $ayId] = FeeScope::context($user);
+            $this->model->validateYear($schoolId, $ayId);
             $studentId = is_array($params) ? (int)($params['id'] ?? 0) : (int)$params;
             if ($studentId <= 0) {
                 $this->fail('Invalid student id', 400);
@@ -301,13 +352,15 @@ class FeeManagementController extends BaseController
             $reference = \DateTimeImmutable::createFromFormat('Y-n-j', sprintf('%04d-%d-01', $year, $month)) ?: new \DateTimeImmutable('first day of this month');
 
             $plan = $this->model->getStudentFeePlan(
-                (int)($user['school_id'] ?? 1),
-                (int)($user['academic_year_id'] ?? 1),
+                $schoolId,
+                $ayId,
                 $studentId,
                 $reference
             );
 
             $this->ok('Student fee plan fetched', $plan);
+        } catch (FeeScopeException $e) {
+            $this->fail($e->getMessage(), $e->getCode());
         } catch (\Throwable $e) {
             error_log('FeeManagementController::getStudentFeePlan - ' . $e->getMessage());
             $this->fail('Failed to fetch student fee plan', 500);
@@ -319,6 +372,8 @@ class FeeManagementController extends BaseController
         try {
             $user = $this->currentUser();
             if (!$user) { return; }
+            [$schoolId, $ayId] = FeeScope::context($user);
+            $this->model->validateYear($schoolId, $ayId);
             $studentId = is_array($params) ? (int)($params['id'] ?? 0) : (int)$params;
             if ($studentId <= 0) {
                 $this->fail('Invalid student id', 400);
@@ -335,8 +390,10 @@ class FeeManagementController extends BaseController
             } else {
                 $items[] = $payload;
             }
-            $results = $this->model->ensureMonthlyRows((int)($user['school_id'] ?? 1), (int)($user['academic_year_id'] ?? 1), $studentId, $items, $user['username'] ?? 'System');
+            $results = $this->model->ensureMonthlyRows($schoolId, $ayId, $studentId, $items, $user['username'] ?? 'System');
             $this->ok('Monthly rows ensured', ['items' => $results]);
+        } catch (FeeScopeException $e) {
+            $this->fail($e->getMessage(), $e->getCode());
         } catch (\Throwable $e) {
             error_log('FeeManagementController::ensureStudentMonthly - ' . $e->getMessage());
             $this->fail('Failed to ensure monthly rows', 500);
@@ -348,6 +405,8 @@ class FeeManagementController extends BaseController
         try {
             $user = $this->currentUser();
             if (!$user) { return; }
+            [$schoolId, $ayId] = FeeScope::context($user);
+            $this->model->validateYear($schoolId, $ayId);
             $studentId = is_array($params) ? (int)($params['id'] ?? 0) : (int)$params;
             if ($studentId <= 0) {
                 $this->fail('Invalid student id', 400);
@@ -358,8 +417,10 @@ class FeeManagementController extends BaseController
                 $this->fail('Empty payload', 400);
                 return;
             }
-            $studentFeeId = $this->model->assignStudentFee((int)($user['school_id'] ?? 1), (int)($user['academic_year_id'] ?? 1), $studentId, $payload, $user['username'] ?? 'System');
+            $studentFeeId = $this->model->assignStudentFee($schoolId, $ayId, $studentId, $payload, $user['username'] ?? 'System');
             $this->ok('Fee assigned', ['studentFeeId' => $studentFeeId], 201);
+        } catch (FeeScopeException $e) {
+            $this->fail($e->getMessage(), $e->getCode());
         } catch (\Throwable $e) {
             error_log('FeeManagementController::assignStudentFee - ' . $e->getMessage());
             $this->fail('Failed to assign fee', 500);

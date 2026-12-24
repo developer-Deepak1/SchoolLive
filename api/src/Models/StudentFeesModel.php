@@ -3,6 +3,8 @@
 namespace SchoolLive\Models;
 
 use PDO;
+use SchoolLive\Modules\Fees\FeeScope;
+use SchoolLive\Modules\Fees\FeeScopeException;
 
 class StudentFeesModel extends Model
 {
@@ -12,22 +14,24 @@ class StudentFeesModel extends Model
     // Return student ledger rows augmented with computed fine, outstanding, and derived status
     public function getStudentLedger(int $schoolId, int $academicYearId, int $studentId, array $filters = []): array
     {
+    (new FeeScope($this->conn))->student($schoolId, $academicYearId, $studentId);
     $onlyDue = isset($filters['only_due']) ? (bool)$filters['only_due'] : false;
     $includePaid = isset($filters['include_paid']) ? (bool)$filters['include_paid'] : true;
 
-    $calendar = new AcademicCalendarModel();
+    $calendar = new AcademicCalendarModel($this->conn);
     $academicRange = $calendar->getAcademicYearRange($academicYearId, $schoolId);
     $academicYearStart = !empty($academicRange['start']) ? new \DateTime($academicRange['start']) : null;
     $academicYearEnd = !empty($academicRange['end']) ? new \DateTime($academicRange['end']) : null;
 
     $sql = "SELECT sf.*, f.FeeName, s.ScheduleType
         FROM Tx_student_fees sf
-        JOIN Tx_fees f ON f.FeeID = sf.FeeID
+        JOIN Tx_fees f ON f.FeeID = sf.FeeID AND f.SchoolID = sf.SchoolID
         LEFT JOIN Tx_fees_schedules s ON s.FeeID = f.FeeID
-        WHERE sf.SchoolID = :SchoolID AND sf.StudentID = :StudentID";
+        WHERE sf.SchoolID = :SchoolID AND sf.StudentID = :StudentID AND f.AcademicYearID = :AcademicYearID";
         $params = [
             ':SchoolID' => $schoolId,
             ':StudentID' => $studentId,
+            ':AcademicYearID' => $academicYearId,
         ];
 
         $sql .= " ORDER BY COALESCE(sf.DueDate, sf.CreatedAt) ASC, sf." . $this->pk . " ASC";
@@ -163,12 +167,12 @@ class StudentFeesModel extends Model
     // Build a month-based plan of dues for a student (one row per fee for that month)
     public function getMonthlyPlan(int $schoolId, int $academicYearId, int $studentId, int $year, int $month): array
     {
-        $stu = $this->getStudent($studentId);
+        $stu = (new FeeScope($this->conn))->student($schoolId, $academicYearId, $studentId);
         if (!$stu) return [];
         $classId = isset($stu['ClassID']) ? (int)$stu['ClassID'] : null;
         $sectionId = isset($stu['SectionID']) ? (int)$stu['SectionID'] : null;
 
-        $calendar = new AcademicCalendarModel();
+        $calendar = new AcademicCalendarModel($this->conn);
         $academicRange = $calendar->getAcademicYearRange($academicYearId, $schoolId);
         $academicYearStart = !empty($academicRange['start']) ? new \DateTime($academicRange['start']) : null;
         $academicYearEnd = !empty($academicRange['end']) ? new \DateTime($academicRange['end']) : null;
@@ -190,8 +194,8 @@ class StudentFeesModel extends Model
         $feeIds = array_values(array_unique(array_map(fn($f) => (int)$f['FeeID'], $fees)));
         $placeholders = implode(',', array_fill(0, count($feeIds), '?'));
 
-        $qMonth = $this->conn->prepare("SELECT * FROM Tx_student_fees WHERE StudentID = ? AND FeeID IN ($placeholders) AND DueDate BETWEEN ? AND ?");
-        $i = 1; $qMonth->bindValue($i++, $studentId, PDO::PARAM_INT);
+        $qMonth = $this->conn->prepare("SELECT * FROM Tx_student_fees WHERE SchoolID = ? AND StudentID = ? AND FeeID IN ($placeholders) AND DueDate BETWEEN ? AND ?");
+        $i = 1; $qMonth->bindValue($i++, $schoolId, PDO::PARAM_INT); $qMonth->bindValue($i++, $studentId, PDO::PARAM_INT);
         foreach ($feeIds as $fid) { $qMonth->bindValue($i++, $fid, PDO::PARAM_INT); }
         $qMonth->bindValue($i++, $monthStart->format('Y-m-d'));
         $qMonth->bindValue($i++, $monthEnd->format('Y-m-d'));
@@ -199,15 +203,15 @@ class StudentFeesModel extends Model
         $inMonthByFee = [];
         while ($r = $qMonth->fetch(PDO::FETCH_ASSOC)) { $inMonthByFee[(int)$r['FeeID']] = $r; }
 
-        $qPaid = $this->conn->prepare("SELECT DISTINCT FeeID FROM Tx_student_fees WHERE StudentID = ? AND FeeID IN ($placeholders) AND Status = 'Paid'");
-        $i = 1; $qPaid->bindValue($i++, $studentId, PDO::PARAM_INT);
+        $qPaid = $this->conn->prepare("SELECT DISTINCT FeeID FROM Tx_student_fees WHERE SchoolID = ? AND StudentID = ? AND FeeID IN ($placeholders) AND Status = 'Paid'");
+        $i = 1; $qPaid->bindValue($i++, $schoolId, PDO::PARAM_INT); $qPaid->bindValue($i++, $studentId, PDO::PARAM_INT);
         foreach ($feeIds as $fid) { $qPaid->bindValue($i++, $fid, PDO::PARAM_INT); }
         $qPaid->execute();
         $paidSet = [];
         while ($r = $qPaid->fetch(PDO::FETCH_ASSOC)) { $paidSet[(int)$r['FeeID']] = true; }
 
-        $qUnpaid = $this->conn->prepare("SELECT * FROM Tx_student_fees WHERE StudentID = ? AND FeeID IN ($placeholders) AND Status <> 'Paid' ORDER BY COALESCE(DueDate, CreatedAt) DESC");
-        $i = 1; $qUnpaid->bindValue($i++, $studentId, PDO::PARAM_INT);
+        $qUnpaid = $this->conn->prepare("SELECT * FROM Tx_student_fees WHERE SchoolID = ? AND StudentID = ? AND FeeID IN ($placeholders) AND Status <> 'Paid' ORDER BY COALESCE(DueDate, CreatedAt) DESC");
+        $i = 1; $qUnpaid->bindValue($i++, $schoolId, PDO::PARAM_INT); $qUnpaid->bindValue($i++, $studentId, PDO::PARAM_INT);
         foreach ($feeIds as $fid) { $qUnpaid->bindValue($i++, $fid, PDO::PARAM_INT); }
         $qUnpaid->execute();
         $latestUnpaidByFee = [];
@@ -335,10 +339,11 @@ class StudentFeesModel extends Model
     }
 
     // Locate existing fee row within a month window
-    private function findExistingRowForMonth(int $studentId, int $feeId, \DateTime $monthStart, \DateTime $monthEnd): ?array
+    private function findExistingRowForMonth(int $schoolId, int $studentId, int $feeId, \DateTime $monthStart, \DateTime $monthEnd): ?array
     {
-        $q = "SELECT * FROM Tx_student_fees WHERE StudentID = :StudentID AND FeeID = :FeeID AND DueDate BETWEEN :Start AND :End LIMIT 1";
+        $q = "SELECT * FROM Tx_student_fees WHERE SchoolID = :SchoolID AND StudentID = :StudentID AND FeeID = :FeeID AND DueDate BETWEEN :Start AND :End LIMIT 1";
         $st = $this->conn->prepare($q);
+        $st->bindValue(':SchoolID', $schoolId, PDO::PARAM_INT);
         $st->bindValue(':StudentID', $studentId, PDO::PARAM_INT);
         $st->bindValue(':FeeID', $feeId, PDO::PARAM_INT);
         $st->bindValue(':Start', $monthStart->format('Y-m-d'));
@@ -374,15 +379,18 @@ class StudentFeesModel extends Model
     // Ensure a monthly ledger row exists (create if missing) and return its ID
     public function ensureMonthlyRow(int $schoolId, int $academicYearId, int $studentId, int $feeId, int $year, int $month, ?string $createdBy): int
     {
+        $scope = new FeeScope($this->conn);
+        $scope->student($schoolId, $academicYearId, $studentId);
+        $scope->fee($schoolId, $academicYearId, $feeId);
         $monthStart = new \DateTime(sprintf('%04d-%02d-01', $year, $month));
         $monthEnd = (clone $monthStart)->modify('last day of this month');
-        $existing = $this->findExistingRowForMonth($studentId, $feeId, $monthStart, $monthEnd);
+        $existing = $this->findExistingRowForMonth($schoolId, $studentId, $feeId, $monthStart, $monthEnd);
         if ($existing) return (int)$existing['StudentFeeID'];
-        $stu = $this->getStudent($studentId);
+        $stu = (new FeeScope($this->conn))->student($schoolId, $academicYearId, $studentId);
         $classId = isset($stu['ClassID']) ? (int)$stu['ClassID'] : null;
         $sectionId = isset($stu['SectionID']) ? (int)$stu['SectionID'] : null;
         $sched = $this->getFeeSchedule($feeId);
-        $calendar = new AcademicCalendarModel();
+        $calendar = new AcademicCalendarModel($this->conn);
         $academicRange = $calendar->getAcademicYearRange($academicYearId, $schoolId);
         $academicYearStart = !empty($academicRange['start']) ? new \DateTime($academicRange['start']) : null;
         $academicYearEnd = !empty($academicRange['end']) ? new \DateTime($academicRange['end']) : null;
@@ -628,7 +636,7 @@ class StudentFeesModel extends Model
     private function buildSyntheticDueRows(int $schoolId, int $academicYearId, int $studentId, array $applicableFees, array $existingRows, array $policies, ?\DateTime $academicYearStart = null, ?\DateTime $academicYearEnd = null): array
     {
         if (!$applicableFees) return [];
-        $student = $this->getStudent($studentId);
+        $student = (new FeeScope($this->conn))->student($schoolId, $academicYearId, $studentId);
         if (!$student) return [];
 
         $classId = isset($student['ClassID']) ? (int)$student['ClassID'] : null;
@@ -655,8 +663,9 @@ class StudentFeesModel extends Model
         $feeIdsList = array_values(array_unique(array_map(fn($f) => (int)$f['FeeID'], $applicableFees)));
         if ($feeIdsList) {
             $placeholders = implode(',', array_fill(0, count($feeIdsList), '?'));
-            $qPaid = $this->conn->prepare("SELECT DISTINCT FeeID FROM Tx_student_fees WHERE StudentID = ? AND FeeID IN ($placeholders) AND Status = 'Paid'");
+            $qPaid = $this->conn->prepare("SELECT DISTINCT FeeID FROM Tx_student_fees WHERE SchoolID = ? AND StudentID = ? AND FeeID IN ($placeholders) AND Status = 'Paid'");
             $i = 1;
+            $qPaid->bindValue($i++, $schoolId, PDO::PARAM_INT);
             $qPaid->bindValue($i++, $studentId, PDO::PARAM_INT);
             foreach ($feeIdsList as $fid) { $qPaid->bindValue($i++, $fid, PDO::PARAM_INT); }
             $qPaid->execute();
@@ -703,7 +712,7 @@ class StudentFeesModel extends Model
                         // skip if existing ledger row for this fee exists in that month
                         $monthStart = new \DateTime($cursor->format('Y-m-01'));
                         $monthEnd = (clone $monthStart)->modify('last day of this month');
-                        $existingInMonth = $this->findExistingRowForMonth($studentId, $feeId, $monthStart, $monthEnd);
+                        $existingInMonth = $this->findExistingRowForMonth($schoolId, $studentId, $feeId, $monthStart, $monthEnd);
                         if ($existingInMonth) {
                             // if existing row has outstanding > epsilon, we'll not synthesize (existingOutstanding covers it)
                         } else {
@@ -878,6 +887,22 @@ class StudentFeesModel extends Model
     // Insert a student fee ledger row and return its ID
     public function assignFee(int $schoolId, int $academicYearId, int $studentId, int $feeId, ?int $classId, ?int $sectionId, ?string $dueDate, ?float $amount, ?int $mappingId, string $createdBy): int
     {
+        $scope = new FeeScope($this->conn);
+        $student = $scope->student($schoolId, $academicYearId, $studentId);
+        $scope->fee($schoolId, $academicYearId, $feeId);
+        $actualClass = (int)($student['ClassID'] ?? 0);
+        $actualSection = (int)($student['SectionID'] ?? 0);
+        if (($classId !== null && $classId !== $actualClass) || ($sectionId !== null && $sectionId !== $actualSection)) {
+            throw new FeeScopeException('Record not found', 404);
+        }
+        $classId = $actualClass ?: null;
+        $sectionId = $actualSection ?: null;
+        if ($mappingId) {
+            $mapping = $scope->mapping($feeId, $mappingId);
+            if ((int)$mapping['ClassID'] !== $actualClass || !in_array((int)$mapping['SectionID'], [0, $actualSection], true)) {
+                throw new FeeScopeException('Record not found', 404);
+            }
+        }
         if ($amount === null) {
             $amount = $this->resolveMappingAmount($feeId, $classId, $sectionId);
         }
@@ -907,7 +932,7 @@ class StudentFeesModel extends Model
     }
 
     // Record a payment against a student fee row
-    public function recordPayment(int $studentFeeId, float $paidAmount, string $mode, ?string $transactionRef, ?string $paymentDate, ?float $discountDelta, ?string $createdBy): bool
+    public function recordPayment(int $schoolId, int $academicYearId, int $studentFeeId, float $paidAmount, string $mode, ?string $transactionRef, ?string $paymentDate, ?float $discountDelta, ?string $createdBy): bool
     {
         $paymentDate = $paymentDate ?: date('Y-m-d');
         $now = date('Y-m-d H:i:s');
@@ -917,6 +942,7 @@ class StudentFeesModel extends Model
                 $this->conn->beginTransaction();
                 $inTx = true;
             }
+        (new FeeScope($this->conn))->ledger($schoolId, $academicYearId, $studentFeeId, true);
         $sqlPay = "INSERT INTO Tx_student_fee_payments (StudentFeeID, PaymentDate, PaidAmount, Mode, TransactionRef, CreatedAt, CreatedBy)
                    VALUES (:StudentFeeID, :PaymentDate, :PaidAmount, :Mode, :TransactionRef, :CreatedAt, :CreatedBy)";
         $stmt = $this->conn->prepare($sqlPay);
@@ -934,13 +960,14 @@ class StudentFeesModel extends Model
             ':PaidAmount' => (string)round($paidAmount, 2),
             ':UpdatedAt' => $now,
             ':UpdatedBy' => $createdBy ?: 'System',
-            ':StudentFeeID' => $studentFeeId
+            ':StudentFeeID' => $studentFeeId,
+            ':SchoolID' => $schoolId
         ];
         if ($discountDelta !== null && $discountDelta != 0) {
             $sqlUpd .= ", DiscountAmount = ROUND(COALESCE(DiscountAmount,0) + :DiscountDelta, 2)";
             $params[':DiscountDelta'] = (string)round($discountDelta, 2);
         }
-        $sqlUpd .= " WHERE StudentFeeID = :StudentFeeID";
+        $sqlUpd .= " WHERE StudentFeeID = :StudentFeeID AND SchoolID = :SchoolID";
         $up = $this->conn->prepare($sqlUpd);
         foreach ($params as $k => $v) {
             if ($k === ':StudentFeeID') { $up->bindValue($k, (int)$v, PDO::PARAM_INT); continue; }
@@ -948,42 +975,35 @@ class StudentFeesModel extends Model
         }
             $ok2 = $up->execute();
             if (!$ok2) { if ($inTx) $this->conn->rollBack(); return false; }
-        $this->refreshStatus($studentFeeId);
+        $this->refreshStatus($schoolId, $academicYearId, $studentFeeId);
             if ($inTx) $this->conn->commit();
             return true;
         } catch (\Throwable $e) {
             if ($inTx && $this->conn->inTransaction()) {
                 $this->conn->rollBack();
             }
+            if ($e instanceof FeeScopeException || !$inTx) throw $e;
             error_log('StudentFeesModel::recordPayment exception: ' . $e->getMessage());
             return false;
         }
     }
 
     // Refresh status of a ledger row based on fields and fine policy
-    public function refreshStatus(int $studentFeeId): void
+    private function refreshStatus(int $schoolId, int $academicYearId, int $studentFeeId): void
     {
-        $sql = "SELECT sf.*, s.SchoolID, s.AcademicYearID
-                FROM Tx_student_fees sf
-                JOIN Tx_Students s ON s.StudentID = sf.StudentID
-                WHERE sf.StudentFeeID = :id";
-        $stmt = $this->conn->prepare($sql);
-        $stmt->bindValue(':id', $studentFeeId, PDO::PARAM_INT);
-        $stmt->execute();
-        $row = $stmt->fetch(PDO::FETCH_ASSOC);
-        if (!$row) return;
-
-        $fine = $this->computeFine((int)$row['SchoolID'], (int)$row['AcademicYearID'], (int)$row['FeeID'], $row['DueDate'], (float)$row['Amount']);
+        $row = (new FeeScope($this->conn))->ledger($schoolId, $academicYearId, $studentFeeId);
+        $fine = $this->computeFine($schoolId, $academicYearId, (int)$row['FeeID'], $row['DueDate'], (float)$row['Amount']);
         $discount = isset($row['DiscountAmount']) ? (float)$row['DiscountAmount'] : 0.0;
         $paid = isset($row['AmountPaid']) ? (float)$row['AmountPaid'] : 0.0;
         $status = $this->deriveStatus($row['DueDate'], (float)$row['Amount'] + $fine - $discount, $paid);
 
-        $sqlU = "UPDATE Tx_student_fees SET FineAmount = :FineAmount, Status = :Status, UpdatedAt = :UpdatedAt WHERE StudentFeeID = :id";
+        $sqlU = "UPDATE Tx_student_fees SET FineAmount = :FineAmount, Status = :Status, UpdatedAt = :UpdatedAt WHERE StudentFeeID = :id AND SchoolID = :SchoolID";
         $u = $this->conn->prepare($sqlU);
         $u->bindValue(':FineAmount', (string)$fine);
         $u->bindValue(':Status', $status);
         $u->bindValue(':UpdatedAt', date('Y-m-d H:i:s'));
         $u->bindValue(':id', $studentFeeId, PDO::PARAM_INT);
+        $u->bindValue(':SchoolID', $schoolId, PDO::PARAM_INT);
         $u->execute();
     }
 
