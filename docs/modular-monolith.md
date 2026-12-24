@@ -22,3 +22,9 @@ Legacy controllers/models still implement the other eight domains. The route reg
 - Validate school, academic year, class and section ownership before creating any account. No fallback to global academic year 1.
 - Preserve the existing response shape and username format; generate an independent random initial password. Full activation/reset expiry and forced change remain open; don't deploy with unrotated legacy credentials.
 - SQLite memory fixture exercises commit, rollback, tenant/class/year rejection, role checks and hashed random passwords. It tests the real repository SQL with a minimal schema but does not replace MySQL integration and frontend acceptance testing.
+
+## Batch 3 — Employee provisioning vertical slice
+- Employee create delegates to a service and PDO-backed repository. Account insert, employee insert, final username update and employee read share one transaction; failed employee insert or finalization rolls back both records.
+- Require an administrator with a school, a current active academic year scoped to that school, and the teacher role. No global year fallback. Preserve the existing generated username and credential response fields but use independent random initial passwords and flag first login.
+- SQLite fixture exercises real inserts, tenant/year/role negatives, rollback on employee insert and username update, and password hashing. No production database or schema changes.
+- Legacy employee update/delete/read and reset remain outside this slice. Deterministic employee reset, student reset, credential expiry/forced-change, MySQL integration and broader authorization remain release blockers.
