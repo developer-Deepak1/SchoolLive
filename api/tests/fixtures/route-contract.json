@@ -61,14 +61,20 @@
       "SchoolLive\\Controllers\\FeeManagementController",
       "deleteFinePolicy"
     ],
-    "roles": true
+    "roles": [
+      "super_admin",
+      "client_admin"
+    ]
   },
   "DELETE /api/fines/{id}": {
     "handler": [
       "SchoolLive\\Controllers\\FeeManagementController",
       "deleteFinePolicy"
     ],
-    "roles": true
+    "roles": [
+      "super_admin",
+      "client_admin"
+    ]
   },
   "DELETE /api/students/{id}": {
     "handler": [
@@ -260,98 +266,140 @@
       "SchoolLive\\Controllers\\FeeManagementController",
       "listFees"
     ],
-    "roles": true
+    "roles": [
+      "super_admin",
+      "client_admin"
+    ]
   },
   "GET /api/fee-management/fees/{id}": {
     "handler": [
       "SchoolLive\\Controllers\\FeeManagementController",
       "getFee"
     ],
-    "roles": true
+    "roles": [
+      "super_admin",
+      "client_admin"
+    ]
   },
   "GET /api/fee-management/fines": {
     "handler": [
       "SchoolLive\\Controllers\\FeeManagementController",
       "listFinePolicies"
     ],
-    "roles": true
+    "roles": [
+      "super_admin",
+      "client_admin"
+    ]
   },
   "GET /api/fee-management/students/{id}/dues": {
     "handler": [
       "SchoolLive\\Controllers\\FeeManagementController",
       "getStudentDues"
     ],
-    "roles": true
+    "roles": [
+      "super_admin",
+      "client_admin"
+    ]
   },
   "GET /api/fee-management/students/{id}/ledger": {
     "handler": [
       "SchoolLive\\Controllers\\FeeManagementController",
       "getStudentLedger"
     ],
-    "roles": true
+    "roles": [
+      "super_admin",
+      "client_admin"
+    ]
   },
   "GET /api/fee-management/students/{id}/monthly": {
     "handler": [
       "SchoolLive\\Controllers\\FeeManagementController",
       "getStudentMonthlyPlan"
     ],
-    "roles": true
+    "roles": [
+      "super_admin",
+      "client_admin"
+    ]
   },
   "GET /api/fee-management/students/{id}/plan": {
     "handler": [
       "SchoolLive\\Controllers\\FeeManagementController",
       "getStudentFeePlan"
     ],
-    "roles": true
+    "roles": [
+      "super_admin",
+      "client_admin"
+    ]
   },
   "GET /api/fees/list": {
     "handler": [
       "SchoolLive\\Controllers\\FeeManagementController",
       "listFees"
     ],
-    "roles": true
+    "roles": [
+      "super_admin",
+      "client_admin"
+    ]
   },
   "GET /api/fees/student/{id}/dues": {
     "handler": [
       "SchoolLive\\Controllers\\FeeManagementController",
       "getStudentDues"
     ],
-    "roles": true
+    "roles": [
+      "super_admin",
+      "client_admin"
+    ]
   },
   "GET /api/fees/student/{id}/ledger": {
     "handler": [
       "SchoolLive\\Controllers\\FeeManagementController",
       "getStudentLedger"
     ],
-    "roles": true
+    "roles": [
+      "super_admin",
+      "client_admin"
+    ]
   },
   "GET /api/fees/student/{id}/monthly": {
     "handler": [
       "SchoolLive\\Controllers\\FeeManagementController",
       "getStudentMonthlyPlan"
     ],
-    "roles": true
+    "roles": [
+      "super_admin",
+      "client_admin"
+    ]
   },
   "GET /api/fees/student/{id}/plan": {
     "handler": [
       "SchoolLive\\Controllers\\FeeManagementController",
       "getStudentFeePlan"
     ],
-    "roles": true
+    "roles": [
+      "super_admin",
+      "client_admin"
+    ]
   },
   "GET /api/fees/{id}": {
     "handler": [
       "SchoolLive\\Controllers\\FeeManagementController",
       "getFee"
     ],
-    "roles": true
+    "roles": [
+      "super_admin",
+      "client_admin"
+    ]
   },
   "GET /api/fines": {
     "handler": [
       "SchoolLive\\Controllers\\FeeManagementController",
       "listFinePolicies"
     ],
-    "roles": true
+    "roles": [
+      "super_admin",
+      "client_admin"
+    ]
   },
   "GET /api/getEmployeeId": {
     "handler": [
@@ -432,14 +480,20 @@
       "SchoolLive\\Controllers\\FeeManagementController",
       "toggleFeeStatus"
     ],
-    "roles": true
+    "roles": [
+      "super_admin",
+      "client_admin"
+    ]
   },
   "PATCH /api/fees/{id}/status": {
     "handler": [
       "SchoolLive\\Controllers\\FeeManagementController",
       "toggleFeeStatus"
     ],
-    "roles": true
+    "roles": [
+      "super_admin",
+      "client_admin"
+    ]
   },
   "POST /api/academic/CreateAcademicYears": {
     "handler": [
@@ -582,70 +636,100 @@
       "SchoolLive\\Controllers\\FeeManagementController",
       "createFee"
     ],
-    "roles": true
+    "roles": [
+      "super_admin",
+      "client_admin"
+    ]
   },
   "POST /api/fee-management/fines": {
     "handler": [
       "SchoolLive\\Controllers\\FeeManagementController",
       "createFinePolicy"
     ],
-    "roles": true
+    "roles": [
+      "super_admin",
+      "client_admin"
+    ]
   },
   "POST /api/fee-management/payments": {
     "handler": [
       "SchoolLive\\Controllers\\FeeManagementController",
       "recordPayments"
     ],
-    "roles": true
+    "roles": [
+      "super_admin",
+      "client_admin"
+    ]
   },
   "POST /api/fee-management/students/{id}/assign": {
     "handler": [
       "SchoolLive\\Controllers\\FeeManagementController",
       "assignStudentFee"
     ],
-    "roles": true
+    "roles": [
+      "super_admin",
+      "client_admin"
+    ]
   },
   "POST /api/fee-management/students/{id}/monthly/ensure": {
     "handler": [
       "SchoolLive\\Controllers\\FeeManagementController",
       "ensureStudentMonthly"
     ],
-    "roles": true
+    "roles": [
+      "super_admin",
+      "client_admin"
+    ]
   },
   "POST /api/fees/create": {
     "handler": [
       "SchoolLive\\Controllers\\FeeManagementController",
       "createFee"
     ],
-    "roles": true
+    "roles": [
+      "super_admin",
+      "client_admin"
+    ]
   },
   "POST /api/fees/payments": {
     "handler": [
       "SchoolLive\\Controllers\\FeeManagementController",
       "recordPayments"
     ],
-    "roles": true
+    "roles": [
+      "super_admin",
+      "client_admin"
+    ]
   },
   "POST /api/fees/student/{id}/assign": {
     "handler": [
       "SchoolLive\\Controllers\\FeeManagementController",
       "assignStudentFee"
     ],
-    "roles": true
+    "roles": [
+      "super_admin",
+      "client_admin"
+    ]
   },
   "POST /api/fees/student/{id}/monthly/ensure": {
     "handler": [
       "SchoolLive\\Controllers\\FeeManagementController",
       "ensureStudentMonthly"
     ],
-    "roles": true
+    "roles": [
+      "super_admin",
+      "client_admin"
+    ]
   },
   "POST /api/fines": {
     "handler": [
       "SchoolLive\\Controllers\\FeeManagementController",
       "createFinePolicy"
     ],
-    "roles": true
+    "roles": [
+      "super_admin",
+      "client_admin"
+    ]
   },
   "POST /api/students": {
     "handler": [
@@ -749,28 +833,40 @@
       "SchoolLive\\Controllers\\FeeManagementController",
       "updateFee"
     ],
-    "roles": true
+    "roles": [
+      "super_admin",
+      "client_admin"
+    ]
   },
   "PUT /api/fee-management/fines/{id}": {
     "handler": [
       "SchoolLive\\Controllers\\FeeManagementController",
       "updateFinePolicy"
     ],
-    "roles": true
+    "roles": [
+      "super_admin",
+      "client_admin"
+    ]
   },
   "PUT /api/fees/update/{id}": {
     "handler": [
       "SchoolLive\\Controllers\\FeeManagementController",
       "updateFee"
     ],
-    "roles": true
+    "roles": [
+      "super_admin",
+      "client_admin"
+    ]
   },
   "PUT /api/fines/{id}": {
     "handler": [
       "SchoolLive\\Controllers\\FeeManagementController",
       "updateFinePolicy"
     ],
-    "roles": true
+    "roles": [
+      "super_admin",
+      "client_admin"
+    ]
   },
   "PUT /api/students/{id}": {
     "handler": [
