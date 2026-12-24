@@ -12,18 +12,38 @@ use SchoolLive\DTO\FeeManagement\PaymentRequestDto;
 use SchoolLive\DTO\FeeManagement\PaymentResponseDto;
 use SchoolLive\DTO\FeeManagement\StudentFeeLedgerRowDto;
 
+use SchoolLive\Modules\Fees\FeeScope;
+use PDO;
+
 class FeeManagementModel extends Model
 {
+    private FeeScope $scope;
     private FeeModel $fees;
     private FinePolicyModel $finePolicies;
     private StudentFeesModel $studentFees;
 
-    public function __construct()
+    public function __construct(?PDO $connection = null)
     {
-        parent::__construct();
-        $this->fees = new FeeModel();
-        $this->finePolicies = new FinePolicyModel();
-        $this->studentFees = new StudentFeesModel();
+        parent::__construct($connection);
+        $this->scope = new FeeScope($this->conn);
+        $this->fees = new FeeModel($this->conn);
+        $this->finePolicies = new FinePolicyModel($this->conn);
+        $this->studentFees = new StudentFeesModel($this->conn);
+    }
+
+    public function validateYear(int $schoolId, int $academicYearId): void
+    {
+        $this->scope->year($schoolId, $academicYearId);
+    }
+
+    private function validateMappings(FeeRequestDto $request, int $schoolId, int $academicYearId, ?int $feeId = null): void
+    {
+        foreach ($request->mappings as $mapping) {
+            $this->scope->classSection($schoolId, $academicYearId, $mapping->classId, $mapping->sectionId);
+            if ($mapping->mappingId) {
+                $this->scope->mapping($feeId ?? 0, $mapping->mappingId);
+            }
+        }
     }
 
     /** @return FeeDto[] */
@@ -33,8 +53,9 @@ class FeeManagementModel extends Model
         return array_map(static fn(array $row) => FeeDto::fromStructuredArray($row), $rows);
     }
 
-    public function getFee(int $feeId): ?FeeDto
+    public function getFee(int $feeId, int $schoolId, int $academicYearId): ?FeeDto
     {
+        $this->scope->fee($schoolId, $academicYearId, $feeId);
         $rows = $this->fees->getFeeWithMappings($feeId);
         if (empty($rows)) {
             return null;
@@ -44,35 +65,37 @@ class FeeManagementModel extends Model
 
     public function createFee(FeeRequestDto $request, int $schoolId, int $academicYearId, string $username): FeeDto
     {
+        $this->validateMappings($request, $schoolId, $academicYearId);
         $payload = $request->toPersistenceArray($schoolId, $academicYearId, $username);
         $feeId = $this->fees->createFee($payload);
-        $fee = $this->getFee((int)$feeId);
+        $fee = $this->getFee((int)$feeId, $schoolId, $academicYearId);
         if (!$fee) {
             throw new \RuntimeException('Failed to create fee');
         }
         return $fee;
     }
 
-    public function updateFee(int $feeId, FeeRequestDto $request, string $username): FeeDto
+    public function updateFee(int $feeId, int $schoolId, int $academicYearId, FeeRequestDto $request, string $username): FeeDto
     {
-        $existing = $this->fees->getFeeById($feeId);
+        $existing = $this->scope->fee($schoolId, $academicYearId, $feeId);
         if (!$existing) {
             throw new \InvalidArgumentException('Fee not found');
         }
 
+        $this->validateMappings($request, $schoolId, $academicYearId, $feeId);
         $payload = $request->toPersistenceArray((int)$existing['SchoolID'], (int)$existing['AcademicYearID'], $existing['CreatedBy'] ?? $username);
         $payload['UpdatedBy'] = $username;
         $this->fees->updateFee($feeId, $payload);
-        $fee = $this->getFee($feeId);
+        $fee = $this->getFee($feeId, $schoolId, $academicYearId);
         if (!$fee) {
             throw new \RuntimeException('Failed to reload fee');
         }
         return $fee;
     }
 
-    public function toggleFeeStatus(int $feeId, bool $isActive, string $username): FeeDto
+    public function toggleFeeStatus(int $feeId, int $schoolId, int $academicYearId, bool $isActive, string $username): FeeDto
     {
-        $existing = $this->fees->getFeeById($feeId);
+        $existing = $this->scope->fee($schoolId, $academicYearId, $feeId);
         if (!$existing) {
             throw new \InvalidArgumentException('Fee not found');
         }
@@ -82,7 +105,7 @@ class FeeManagementModel extends Model
             'UpdatedBy' => $username,
         ]);
 
-        $fee = $this->getFee($feeId);
+        $fee = $this->getFee($feeId, $schoolId, $academicYearId);
         if (!$fee) {
             throw new \RuntimeException('Failed to reload fee');
         }
@@ -98,6 +121,7 @@ class FeeManagementModel extends Model
 
     public function createFinePolicy(FinePolicyRequestDto $request, int $schoolId, int $academicYearId, string $username): FinePolicyDto
     {
+        if ($request->feeId !== null) $this->scope->fee($schoolId, $academicYearId, $request->feeId);
         $payload = $request->toPersistenceArray($schoolId, $academicYearId, $username, true);
         $id = $this->finePolicies->createPolicy($payload);
         $row = $this->finePolicies->getPolicyById((int)$id);
@@ -107,9 +131,10 @@ class FeeManagementModel extends Model
         return FinePolicyDto::fromArray($row);
     }
 
-    public function updateFinePolicy(int $finePolicyId, FinePolicyRequestDto $request, string $username): FinePolicyDto
+    public function updateFinePolicy(int $finePolicyId, int $schoolId, int $academicYearId, FinePolicyRequestDto $request, string $username): FinePolicyDto
     {
-        $existing = $this->finePolicies->getPolicyById($finePolicyId);
+        $existing = $this->scope->policy($schoolId, $academicYearId, $finePolicyId);
+        if ($request->feeId !== null) $this->scope->fee($schoolId, $academicYearId, $request->feeId);
         if (!$existing) {
             throw new \InvalidArgumentException('Fine policy not found');
         }
@@ -123,31 +148,37 @@ class FeeManagementModel extends Model
         return FinePolicyDto::fromArray($row);
     }
 
-    public function deleteFinePolicy(int $finePolicyId): bool
+    public function deleteFinePolicy(int $finePolicyId, int $schoolId, int $academicYearId): bool
     {
+        $this->scope->policy($schoolId, $academicYearId, $finePolicyId);
         return $this->finePolicies->deletePolicy($finePolicyId);
     }
 
     /** @return PaymentResponseDto[] */
-    public function recordPayments(array $payments, string $username): array
+    public function recordPayments(array $payments, int $schoolId, int $academicYearId, string $username): array
     {
-        $responses = [];
-        foreach ($payments as $payment) {
-            if (!$payment instanceof PaymentRequestDto) {
-                continue;
+        $this->conn->beginTransaction();
+        try {
+            // Validate the whole batch before any mutation; hold MySQL row locks until commit.
+            foreach ($payments as $payment) {
+                $this->scope->ledger($schoolId, $academicYearId, $payment->studentFeeId, true);
             }
-            $ok = $this->studentFees->recordPayment(
-                $payment->studentFeeId,
-                $payment->paidAmount,
-                $payment->mode,
-                $payment->transactionRef,
-                $payment->paymentDate,
-                $payment->discountDelta,
-                $username
-            );
-            $responses[] = new PaymentResponseDto($payment->studentFeeId, (bool)$ok);
+            $responses = [];
+            foreach ($payments as $payment) {
+                $ok = $this->studentFees->recordPayment(
+                    $schoolId, $academicYearId, $payment->studentFeeId,
+                    $payment->paidAmount, $payment->mode, $payment->transactionRef,
+                    $payment->paymentDate, $payment->discountDelta, $username
+                );
+                if (!$ok) throw new \RuntimeException('Payment failed');
+                $responses[] = new PaymentResponseDto($payment->studentFeeId, true);
+            }
+            $this->conn->commit();
+            return $responses;
+        } catch (\Throwable $e) {
+            if ($this->conn->inTransaction()) $this->conn->rollBack();
+            throw $e;
         }
-        return $responses;
     }
 
     /** @return StudentFeeLedgerRowDto[] */
@@ -172,6 +203,10 @@ class FeeManagementModel extends Model
 
     public function ensureMonthlyRows(int $schoolId, int $academicYearId, int $studentId, array $items, string $username): array
     {
+        $this->scope->student($schoolId, $academicYearId, $studentId);
+        foreach ($items as $item) {
+            $this->scope->fee($schoolId, $academicYearId, (int)($item['FeeID'] ?? $item['feeId'] ?? 0));
+        }
         $results = [];
         foreach ($items as $item) {
             $feeId = (int)($item['FeeID'] ?? $item['feeId'] ?? 0);
@@ -235,7 +270,7 @@ class FeeManagementModel extends Model
             return round($total, 2);
         };
 
-        $calendar = new AcademicCalendarModel();
+        $calendar = new AcademicCalendarModel($this->conn);
         $range = $calendar->getAcademicYearRange($academicYearId, $schoolId) ?? [];
 
         return [
