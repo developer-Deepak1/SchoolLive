@@ -10,7 +10,11 @@ abstract class Model {
     protected $conn;
     protected $table;
 
-    public function __construct() {
+    public function __construct(?PDO $connection = null) {
+        if ($connection !== null) {
+            $this->conn = $connection;
+            return;
+        }
         $this->db = new Database();
         $this->conn = $this->db->getConnection();
     }
