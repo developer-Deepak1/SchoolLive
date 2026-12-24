@@ -13,6 +13,7 @@ $employeeDb->exec("CREATE TABLE Tm_Roles (RoleID INTEGER PRIMARY KEY, RoleName T
 CREATE TABLE Tm_AcademicYears (AcademicYearID INTEGER PRIMARY KEY, SchoolID INTEGER, IsActive INTEGER);
 CREATE TABLE Tx_Users (UserID INTEGER PRIMARY KEY AUTOINCREMENT, FirstName TEXT NOT NULL, MiddleName TEXT, LastName TEXT, RoleID INTEGER, SchoolID INTEGER, Username TEXT UNIQUE, PasswordHash TEXT NOT NULL, EmailID TEXT, ContactNumber TEXT, CreatedAt TEXT, CreatedBy TEXT, IsFirstLogin INTEGER, UpdatedAt TEXT, UpdatedBy TEXT);
 CREATE TABLE Tx_Employees (EmployeeID INTEGER PRIMARY KEY AUTOINCREMENT, FirstName TEXT NOT NULL, MiddleName TEXT, LastName TEXT, ContactNumber TEXT, EmailID TEXT, Gender TEXT, DOB TEXT, SchoolID INTEGER, RoleID INTEGER, UserID INTEGER NOT NULL REFERENCES Tx_Users(UserID), AcademicYearID INTEGER, JoiningDate TEXT, FatherName TEXT, FatherContactNumber TEXT, MotherName TEXT, MotherContactNumber TEXT, BloodGroup TEXT, Salary NUMERIC, Subjects TEXT, Status TEXT, CreatedAt TEXT, CreatedBy TEXT, IsActive INTEGER DEFAULT 1);
+CREATE TABLE Tx_TemporaryCredentials (UserID INTEGER PRIMARY KEY, ExpiresAt INTEGER NOT NULL);
 INSERT INTO Tm_Roles VALUES (1,'teacher'),(2,'client_admin');
 INSERT INTO Tm_AcademicYears VALUES (10,100,1),(20,200,1),(30,100,0);");
 $provisioning = new EmployeeProvisioningService(new EmployeeProvisioningRepository($employeeDb));

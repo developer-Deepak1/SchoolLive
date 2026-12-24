@@ -1,0 +1,48 @@
+<?php
+use SchoolLive\Modules\Authentication\SessionSecurity;
+use SchoolLive\Modules\Authentication\PasswordReset;
+use SchoolLive\Modules\Schools\Services\SchoolAdministration;
+use SchoolLive\Modules\Schools\Services\SchoolLookupException;
+
+$aDb = new PDO('sqlite::memory:'); $aDb->setAttribute(PDO::ATTR_ERRMODE,PDO::ERRMODE_EXCEPTION);
+$aDb->exec("CREATE TABLE Tm_Schools (SchoolID INTEGER PRIMARY KEY AUTOINCREMENT, SchoolName TEXT, SchoolCode TEXT UNIQUE, Address TEXT, ContactNumber TEXT, Email TEXT, PrincipalName TEXT, Status TEXT, IsActive INTEGER, CreatedBy TEXT, UpdatedAt TEXT, UpdatedBy TEXT);
+CREATE TABLE Tm_AcademicYears (AcademicYearID INTEGER PRIMARY KEY, AcademicYearName TEXT, StartDate TEXT, EndDate TEXT, SchoolID INTEGER, IsCurrent INTEGER, Status TEXT, IsActive INTEGER, CreatedBy TEXT);
+CREATE TABLE Tm_Roles (RoleID INTEGER PRIMARY KEY,RoleName TEXT,IsActive INTEGER);
+INSERT INTO Tm_Roles VALUES (2,'client_admin',1),(3,'teacher',1),(4,'student',1);
+CREATE TABLE Tx_Users (UserID INTEGER PRIMARY KEY AUTOINCREMENT,Username TEXT UNIQUE,PasswordHash TEXT,FirstName TEXT,LastName TEXT,EmailID TEXT,RoleID INTEGER,SchoolID INTEGER,IsActive INTEGER,IsFirstLogin INTEGER,CreatedBy TEXT,UpdatedAt TEXT,UpdatedBy TEXT);
+CREATE TABLE Tx_AuthSessions (SessionID TEXT PRIMARY KEY,UserID INTEGER,RefreshHash TEXT,ExpiresAt INTEGER,RevokedAt INTEGER,CreatedAt INTEGER);
+CREATE TABLE Tx_LoginAttempts (Bucket TEXT,WindowStart INTEGER,Attempts INTEGER,PRIMARY KEY(Bucket,WindowStart));
+CREATE TABLE Tx_TemporaryCredentials (UserID INTEGER PRIMARY KEY,ExpiresAt INTEGER);");
+$security=new SessionSecurity($aDb); $schoolAdmin=new SchoolAdministration($aDb); $now=time();
+$actor=['role'=>'super_admin','username'=>'fixture-admin'];
+$data=['SchoolName'=>'Alpha','SchoolCode'=>'ALPHA','AdminFirstName'=>'Test','AdminUsername'=>'alpha.admin','AdminEmail'=>'a@example.invalid','AcademicYearName'=>'2026-27','StartDate'=>'2026-04-01','EndDate'=>'2027-03-31'];
+function expectAdminError(callable $f,int $status,string $name): void { try {$f();check(false,$name);} catch (SchoolLookupException|DomainException $e) {check($e->getCode()===$status,$name);} }
+expectAdminError(fn()=>$schoolAdmin->create(['role'=>'client_admin'],$data),403,'non-platform admin cannot create school');
+$created=$schoolAdmin->create($actor,$data); $uid=$created['AdminUserID']; $sid=str_repeat('c',64);
+check($created['SchoolID']===1 && $created['AcademicYearID']===1,'school and academic year created together');
+check(password_verify($created['credentials']['password'],$aDb->query('SELECT PasswordHash FROM Tx_Users')->fetchColumn()),'school admin temporary password securely hashed');
+check(!$security->temporaryExpired($uid,$now) && $security->temporaryExpired($uid,$now+86401),'temporary password expires');
+expectAdminError(fn()=>$schoolAdmin->create($actor,array_replace($data,['AdminUsername'=>'beta','AdminEmail'=>'b@example.invalid'])),409,'duplicate school code rejected');
+check((int)$aDb->query('SELECT COUNT(*) FROM Tm_Schools')->fetchColumn()===1,'duplicate onboarding leaves existing records intact');
+$aDb->exec("CREATE TRIGGER deny_admin BEFORE INSERT ON Tx_Users BEGIN SELECT RAISE(ABORT,'fixture failure'); END;");
+expectAdminError(fn()=>$schoolAdmin->create($actor,array_replace($data,['SchoolCode'=>'BETA','AdminUsername'=>'beta','AdminEmail'=>'b@example.invalid'])),409,'failed admin insert rejected');
+check((int)$aDb->query('SELECT COUNT(*) FROM Tm_Schools')->fetchColumn()===1 && (int)$aDb->query('SELECT COUNT(*) FROM Tm_AcademicYears')->fetchColumn()===1,'failed onboarding rolls back school and year');
+$aDb->exec('DROP TRIGGER deny_admin');
+check($schoolAdmin->list($actor,['search'=>'ALPHA'])['total']===1,'school search and pagination');
+expectAdminError(fn()=>$schoolAdmin->list(['role'=>'teacher'],[]),403,'teacher cannot list tenant schools');
+for($i=0;$i<10;$i++) check($security->allowAttempt('alpha','ip',$now),'login attempt inside limit');
+check(!$security->allowAttempt('ALPHA','ip2',$now),'case-insensitive identifier throttled');
+check($security->allowAttempt('alpha','ip',$now+900),'throttle resets after window');
+$security->create($uid,$sid,'old',$now);
+check($security->valid($uid,$sid,$now),'session valid');
+check($security->rotate($uid,$sid,'old','new',$now),'refresh token rotates');
+check(!$security->rotate($uid,$sid,'old','other',$now) && !$security->valid($uid,$sid,$now),'refresh replay revokes family');
+$security->create($uid,str_repeat('d',64),'reset',$now);
+$reset=(new PasswordReset($aDb))->reset($actor,$uid,1,'client_admin');
+check($reset['password']!==$created['credentials']['password'] && !$security->valid($uid,str_repeat('d',64),$now),'password reset rotates credential and revokes sessions');
+expectAdminError(fn()=>(new PasswordReset($aDb))->reset(['role'=>'client_admin','school_id'=>2],$uid,1,'teacher'),403,'cross-school reset forbidden');
+$security->create($uid,str_repeat('e',64),'disable',$now);
+$schoolAdmin->update($actor,1,array_replace($data,['IsActive'=>false]));
+check(!$security->valid($uid,str_repeat('e',64),$now) && $schoolAdmin->list($actor,['active'=>'0'])['total']===1,'deactivation revokes session and retains school');
+$schoolAdmin->update($actor,1,array_replace($data,['IsActive'=>true]));
+check(!$security->valid($uid,str_repeat('e',64),$now),'reactivation does not revive revoked session');

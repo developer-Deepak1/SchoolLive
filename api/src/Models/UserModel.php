@@ -152,6 +152,15 @@ class UserModel extends Model {
         $mappedData['UpdatedAt'] = date('Y-m-d H:i:s');
         $mappedData['UpdatedBy'] = $data['updated_by'] ?? 'System';
         
+        if (array_key_exists('IsActive',$mappedData) && !(bool)$mappedData['IsActive']) {
+            $this->conn->beginTransaction();
+            try {
+                $ok=$this->update($id,$mappedData);
+                if (!$ok) { $this->conn->rollBack(); return false; }
+                (new \SchoolLive\Modules\Authentication\SessionSecurity($this->conn))->revokeAll((int)$id,time());
+                $this->conn->commit(); return true;
+            } catch (\Throwable $e) { if ($this->conn->inTransaction()) $this->conn->rollBack(); throw $e; }
+        }
         return $this->update($id, $mappedData);
     }
 
@@ -192,6 +201,19 @@ class UserModel extends Model {
         $stmt->bindParam(':email', $email);
         $stmt->execute();
         return $stmt->fetch();
+    }
+
+    public function findUniqueEmailForLogin($email) {
+        $query = "SELECT u.*, r.RoleName, r.RoleDisplayName, s.SchoolName
+                  FROM " . $this->table . " u
+                  LEFT JOIN Tm_Roles r ON u.RoleID = r.RoleID
+                  LEFT JOIN Tm_Schools s ON u.SchoolID = s.SchoolID
+                  WHERE u.EmailID = :email LIMIT 2";
+        $stmt = $this->conn->prepare($query);
+        $stmt->bindParam(':email', $email);
+        $stmt->execute();
+        $rows=$stmt->fetchAll();
+        return count($rows) === 1 ? $rows[0] : false;
     }
 
     public function findByUsername($username) {

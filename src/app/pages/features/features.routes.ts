@@ -44,10 +44,10 @@ export default [
     { path: 'classwise-attendance', component: ClasswiseAttandance, canActivate: [AuthGuard] },
     { path: 'employee-attendance-reports', component: EmployeeAttandanceReports, canActivate: [AuthGuard] },
     { path: 'student-attendance-reports', component: StudentAttandanceReports, canActivate: [AuthGuard] },
-    { path: 'add-school', component: AddSchool, canActivate: [AuthGuard] },
+    { path: 'add-school', data: { superAdmin: true }, component: AddSchool, canActivate: [AuthGuard] },
     { path: 'add-user', component: AddUsers, canActivate: [AuthGuard] },
     { path: 'all-users', component: AllUsers, canActivate: [AuthGuard] },
-    { path: 'all-schools', component: AllSchool, canActivate: [AuthGuard] },
+    { path: 'all-schools', data: { superAdmin: true }, component: AllSchool, canActivate: [AuthGuard] },
     // Fees Management
     { path: 'create-fees', component: FeesCreate, canActivate: [AuthGuard] },
     { path: 'fine-policy', component: FinePolicy, canActivate: [AuthGuard] },

@@ -58,6 +58,7 @@ final class EmployeeProvisioningRepository implements EmployeeProvisioningReposi
         $stmt = $this->connection->prepare('UPDATE Tx_Users SET Username = :username, IsFirstLogin = 1, UpdatedAt = :updated, UpdatedBy = :actor WHERE UserID = :id AND SchoolID = :school');
         $stmt->execute([':username'=>$username, ':updated'=>date('Y-m-d H:i:s'), ':actor'=>$actor, ':id'=>$id, ':school'=>$school]);
         if ($stmt->rowCount() !== 1) throw new \RuntimeException('Unable to finalize employee account');
+        (new \SchoolLive\Modules\Authentication\SessionSecurity($this->connection))->markTemporary($id,time());
     }
 
     public function findEmployee(int $id, int $school): ?array {

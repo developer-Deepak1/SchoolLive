@@ -28,11 +28,18 @@ export class Login {
     checked: boolean = false;
 
     error: string | null = null;
+    newPassword = '';
+    confirmation = '';
+    mustChange = false;
+    busy = false;
+    message = '';
 
-    constructor(private auth: AuthService, private router: Router) {}
+    constructor(private auth: AuthService, private router: Router) { this.mustChange = auth.requiresPasswordChange(); }
 
     signIn() {
+        if (this.busy) return;
         this.error = null;
+        this.busy = true;
         const payload: any = { password: this.password };
 
         // Determine which identifier the user entered. The template exposes a
@@ -52,14 +59,28 @@ export class Login {
 
         this.auth.login(payload).subscribe({
             next: (resp: any) => {
-                this.auth.processLoginResponse(resp);
+                this.busy = false;
+                if (!this.auth.processLoginResponse(resp)) { this.error = 'Login failed'; return; }
+                if (this.auth.requiresPasswordChange()) { this.mustChange = true; return; }
+                this.password = '';
                 const params = new URLSearchParams(window.location.search);
-                const returnUrl = params.get('returnUrl') || '/';
+                const requested = params.get('returnUrl') || '/';
+                const returnUrl = requested.startsWith('/') && !requested.startsWith('//') ? requested : '/';
                 this.router.navigateByUrl(returnUrl);
             },
             error: (err: any) => {
+                this.busy = false;
                 this.error = err?.error?.message || 'Login failed. Please check your credentials.';
             }
         });
     }
+    changePassword() {
+        if (this.busy || this.newPassword !== this.confirmation || this.newPassword.length < 12) return;
+        this.busy = true; this.error = null;
+        this.auth.changeTemporaryPassword(this.password,this.newPassword).subscribe({
+            next: () => { this.busy = false; this.password = this.newPassword = this.confirmation = ''; this.mustChange = false; this.message = 'Password updated. Sign in with your new password.'; this.auth.logout(); },
+            error: e => { this.busy = false; this.error = e?.error?.message || 'Password change failed'; }
+        });
+    }
+    cancelChange() { this.auth.logout(); this.mustChange = false; this.password = this.newPassword = this.confirmation = ''; }
 }

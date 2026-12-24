@@ -99,7 +99,7 @@ class EmployeesController extends BaseController {
     }
 
     /**
-     * Reset an employee's credentials to the deterministic format: s{SchoolID}_e{EmployeeID}
+     * Reset an employee's credentials to a random expiring temporary password
      * POST /api/employees/{id}/reset-password
      * Requires authentication and admin/authorized role (router enforces login)
      */
@@ -114,24 +114,10 @@ class EmployeesController extends BaseController {
         if (!$this->mayManageEmployee($current, $emp)) return;
         if (empty($emp['UserID'])) { $this->fail('Employee account not found', 404); return; }
 
-        // Derive final username and password
-        $schoolId = $emp['SchoolID'] ?? $current['school_id'];
-        $finalUsername = 's' . $schoolId . '_e' . $id;
-        $finalPasswordPlain = $finalUsername;
-
         try {
-            $hash = password_hash($finalPasswordPlain, PASSWORD_DEFAULT);
-            $pdo = $this->users->getPdo();
-            $stmt = $pdo->prepare("UPDATE Tx_Users SET Username = :u, PasswordHash = :p, UpdatedAt = :up, UpdatedBy = :ub WHERE UserID = :id");
-            $stmt->execute([':u' => $finalUsername, ':p' => $hash, ':up' => date('Y-m-d H:i:s'), ':ub' => $current['username'] ?? 'System', ':id' => $emp['UserID'] ?? 0]);
-
-            $this->ok('Password reset', ['username' => $finalUsername, 'password' => $finalPasswordPlain]);
-            return;
-        } catch (\Throwable $ex) {
-            error_log('[EmployeesController::resetPassword] ' . $ex->getMessage());
-            $this->fail('Failed to reset password: ' . $ex->getMessage(),500);
-            return;
-        }
+            $result=(new \SchoolLive\Modules\Authentication\PasswordReset($this->users->getPdo()))->reset($current,(int)$emp['UserID'],(int)$emp['SchoolID'],'teacher');
+            header('Cache-Control: no-store'); $this->ok('Password reset',$result);
+        } catch (\DomainException $e) { $this->fail($e->getMessage(),$e->getCode()); }
     }
     public function getEmployeeId() {
         $current = $this->currentUser(); if(!$current) return;

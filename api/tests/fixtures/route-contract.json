@@ -426,6 +426,15 @@
     "handler": "callable",
     "roles": true
   },
+  "GET /api/schools": {
+    "handler": [
+      "SchoolLive\\Modules\\Schools\\Controllers\\SchoolsController",
+      "list"
+    ],
+    "roles": [
+      "super_admin"
+    ]
+  },
   "GET /api/schools/by-user/{userId}": {
     "handler": [
       "SchoolLive\\Modules\\Schools\\Controllers\\SchoolsController",
@@ -566,6 +575,13 @@
     "handler": [
       "SchoolLive\\Controllers\\LoginController",
       "login"
+    ],
+    "roles": null
+  },
+  "POST /api/auth/logout": {
+    "handler": [
+      "SchoolLive\\Controllers\\LoginController",
+      "logout"
     ],
     "roles": null
   },
@@ -731,6 +747,24 @@
       "client_admin"
     ]
   },
+  "POST /api/schools": {
+    "handler": [
+      "SchoolLive\\Modules\\Schools\\Controllers\\SchoolsController",
+      "create"
+    ],
+    "roles": [
+      "super_admin"
+    ]
+  },
+  "POST /api/schools/{id}/admins/{userId}/reset-password": {
+    "handler": [
+      "SchoolLive\\Modules\\Schools\\Controllers\\SchoolsController",
+      "resetAdministrator"
+    ],
+    "roles": [
+      "super_admin"
+    ]
+  },
   "POST /api/students": {
     "handler": [
       "SchoolLive\\Controllers\\StudentController",
@@ -866,6 +900,15 @@
     "roles": [
       "super_admin",
       "client_admin"
+    ]
+  },
+  "PUT /api/schools/{id}": {
+    "handler": [
+      "SchoolLive\\Modules\\Schools\\Controllers\\SchoolsController",
+      "update"
+    ],
+    "roles": [
+      "super_admin"
     ]
   },
   "PUT /api/students/{id}": {

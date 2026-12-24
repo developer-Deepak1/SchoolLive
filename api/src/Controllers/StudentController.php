@@ -129,6 +129,16 @@ class StudentController extends BaseController {
             $this->fail($e->getMessage(), $e->getCode());
         }
     }
+    public function resetPassword($params = []) {
+        $actor=$this->currentUser(); if (!$actor) return;
+        $student=$this->students->getStudent((int)($params['id']??0),$actor['school_id']);
+        if (!$student || empty($student['UserID'])) { $this->fail('Student not found',404); return; }
+        try {
+            $result=(new \SchoolLive\Modules\Authentication\PasswordReset($this->students->getPdo()))->reset($actor,(int)$student['UserID'],(int)$student['SchoolID'],'student');
+            header('Cache-Control: no-store'); $this->ok('Password reset',$result);
+        } catch (\DomainException $e) { $this->fail($e->getMessage(),$e->getCode()); }
+    }
+
     public function getStudentId(){
         if (!$this->requireMethod('GET')) return;
         $current = $this->currentUser(); if(!$current) return;

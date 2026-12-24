@@ -20,4 +20,9 @@ export class SchoolsService {
   getSchoolByUser(userId: number): Observable<any> {
     return this.http.get<any>(`${this.base}/api/schools/by-user/${userId}`);
   }
+  createSchool(payload: any): Observable<any> { return this.http.post(`${this.base}/api/schools`, payload); }
+  listSchools(page: number, search: string, active: string): Observable<any> {
+    return this.http.get(`${this.base}/api/schools`, {params: {page, pageSize: 20, search, active}});
+  }
+  updateSchool(id: number, payload: any): Observable<any> { return this.http.put(`${this.base}/api/schools/${id}`, payload); }
 }

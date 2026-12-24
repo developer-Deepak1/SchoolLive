@@ -15,6 +15,7 @@ CREATE TABLE Tx_Classes (ClassID INTEGER PRIMARY KEY, SchoolID INTEGER, Academic
 CREATE TABLE Tx_Sections (SectionID INTEGER PRIMARY KEY, SchoolID INTEGER, AcademicYearID INTEGER, ClassID INTEGER, IsActive INTEGER, SectionName TEXT);
 CREATE TABLE Tx_Users (UserID INTEGER PRIMARY KEY AUTOINCREMENT, FirstName TEXT NOT NULL, MiddleName TEXT, LastName TEXT, RoleID INTEGER, SchoolID INTEGER, Username TEXT UNIQUE, PasswordHash TEXT NOT NULL, EmailID TEXT, ContactNumber TEXT, CreatedAt TEXT, CreatedBy TEXT, IsFirstLogin INTEGER);
 CREATE TABLE Tx_Students (StudentID INTEGER PRIMARY KEY AUTOINCREMENT, StudentName TEXT, FirstName TEXT, MiddleName TEXT, LastName TEXT, ContactNumber TEXT, EmailID TEXT, Gender TEXT CHECK (Gender IN ('M','F','O')), DOB TEXT, SchoolID INTEGER, SectionID INTEGER, ClassID INTEGER, UserID INTEGER NOT NULL REFERENCES Tx_Users(UserID), AcademicYearID INTEGER, FatherName TEXT, FatherContactNumber TEXT, MotherName TEXT, MotherContactNumber TEXT, AdmissionDate TEXT, Status TEXT, CreatedAt TEXT, CreatedBy TEXT, IsActive INTEGER DEFAULT 1);
+CREATE TABLE Tx_TemporaryCredentials (UserID INTEGER PRIMARY KEY, ExpiresAt INTEGER NOT NULL);
 INSERT INTO Tm_Schools VALUES (100,'A'),(200,'B');
 INSERT INTO Tm_Roles VALUES (1,'student');
 INSERT INTO Tm_AcademicYears VALUES (10,100,1),(20,200,1);

@@ -58,6 +58,7 @@ final class AdmissionRepository implements AdmissionRepositoryInterface {
         $username = (string)$school . (string)$id;
         $stmt = $this->connection->prepare('UPDATE Tx_Users SET Username = :u, IsFirstLogin = 1 WHERE UserID = :id AND SchoolID = :school');
         if (!$stmt->execute([':u'=>$username, ':id'=>$id, ':school'=>$school])) throw new \RuntimeException('Failed to finalize account');
+        (new \SchoolLive\Modules\Authentication\SessionSecurity($this->connection))->markTemporary((int)$id,time());
         return ['id'=>$id, 'username'=>$username];
     }
 

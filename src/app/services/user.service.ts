@@ -60,7 +60,7 @@ export class UserService implements OnDestroy {
     };
 
     private readUserFromStorage(): AppUser | null {
-        const raw = localStorage.getItem(this.storageKey);
+        const raw = sessionStorage.getItem(this.storageKey);
         if (!raw) return null;
         try {
             return JSON.parse(raw) as AppUser;
@@ -83,13 +83,13 @@ export class UserService implements OnDestroy {
     /** Replace stored user (also updates subscribers) */
     setUser(user: AppUser | string): void {
         const raw = typeof user === 'string' ? user : JSON.stringify(user);
-        localStorage.setItem(this.storageKey, raw);
+        sessionStorage.setItem(this.storageKey, raw);
         this.userSubject.next(this.readUserFromStorage());
     }
 
     /** Remove stored user and notify subscribers */
     clearUser(): void {
-        localStorage.removeItem(this.storageKey);
+        sessionStorage.removeItem(this.storageKey);
         this.userSubject.next(null);
     }
 

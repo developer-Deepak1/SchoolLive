@@ -86,6 +86,7 @@ require __DIR__ . '/modular-architecture.php';
 require __DIR__ . '/student-admission-service.php';
 require __DIR__ . '/employee-provisioning-service.php';
 require __DIR__ . '/fee-tenant-isolation.php';
+require __DIR__ . '/auth-school-security.php';
 
 putenv('JWT_SECRET');
 try { require __DIR__ . '/../config/jwt.php'; check(false,'missing JWT secret'); }
