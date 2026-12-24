@@ -7,6 +7,9 @@ use PDO;
 use SchoolLive\Middleware\AuthMiddleware;
 use SchoolLive\Middleware\TenantPolicy;
 use SchoolLive\Core\BaseController;
+use SchoolLive\Modules\Employees\Repositories\EmployeeProvisioningRepository;
+use SchoolLive\Modules\Employees\Services\EmployeeProvisioningService;
+use SchoolLive\Modules\Employees\Services\ProvisioningException;
 
 class EmployeesController extends BaseController {
     private EmployeeModel $employees;
@@ -56,105 +59,12 @@ class EmployeesController extends BaseController {
 
     public function create($params = []) {
         if (!$this->requireMethod('POST')) return;
-        $current = $this->currentUser(); if(!$current) return;
-        $input = $this->input();
-    $required = ['FirstName','Gender','JoiningDate','RoleID','Salary'];
-        foreach ($required as $f) { if (empty($input[$f])) { $this->fail("$f is required",400); return; } }
-        if ($this->users->roleName($input['RoleID']) !== 'teacher') { $this->fail('Employee role must be teacher', 403); return; }
-        $input['SchoolID'] = $current['school_id'];
-        $input['AcademicYearID'] = $current['AcademicYearID'] ?? 1;
-        $input['CreatedBy'] = $current['username'] ?? 'System';
-
-        // Normalize and validate contact fields: only digits allowed
-        $clean = function($v) {
-            if ($v === null) return null;
-            $s = preg_replace('/\D+/', '', (string)$v);
-            return $s === '' ? null : $s;
-        };
-        $input['ContactNumber'] = $clean($input['ContactNumber'] ?? null);
-        $input['FatherContactNumber'] = $clean($input['FatherContactNumber'] ?? null);
-        $input['MotherContactNumber'] = $clean($input['MotherContactNumber'] ?? null);
-
-        // enforce required numeric contacts server-side too
-        if (empty($input['ContactNumber']) || strlen($input['ContactNumber']) < 10) { $this->fail('ContactNumber is required and must be at least 10 digits',400); return; }
-        if (empty($input['FatherContactNumber']) || strlen($input['FatherContactNumber']) < 10) { $this->fail('FatherContactNumber is required and must be at least 10 digits',400); return; }
-
-        // Create a provisional user first (username auto-generated if not provided),
-        // then create employee, then update username to include SchoolID+EmployeeID and set initial password to same value.
-        $conn = $this->employees->getPdo();
+        $current = $this->currentUser(); if (!$current) return;
         try {
-            $conn->beginTransaction();
-
-            $userPayload = [];
-            // Use explicit name parts from input; fall back to simple defaults if missing
-            $first = $input['FirstName'] ?? ($input['first_name'] ?? null);
-            $middle = $input['MiddleName'] ?? ($input['middle_name'] ?? null);
-            $last = $input['LastName'] ?? ($input['last_name'] ?? null);
-
-            // Map common user fields from input if present
-            if (!empty($input['Username'])) $userPayload['username'] = $input['Username'];
-            if (!empty($input['username'])) $userPayload['username'] = $input['username'];
-            if (!empty($input['EmailID'])) $userPayload['email'] = $input['EmailID'];
-            if (!empty($input['email'])) $userPayload['email'] = $input['email'];
-            if (!empty($input['RoleID'])) $userPayload['role_id'] = $input['RoleID'];
-            // Pass contact number from employee form to user creation so Tx_Users.ContactNumber is set
-            if (!empty($input['ContactNumber'])) $userPayload['contact'] = $input['ContactNumber'];
-            $userPayload['school_id'] = $input['SchoolID'];
-            $userPayload['created_by'] = $input['CreatedBy'];
-
-            // supply name parts to satisfy NOT NULL in users table
-            $userPayload['first_name'] = trim((string)($first ?? '')) ?: 'User';
-            if (!empty($middle)) $userPayload['middle_name'] = $middle;
-            $userPayload['last_name'] = trim((string)($last ?? '')) ?: '';
-
-            // Create provisional user (UserModel will generate a username if missing)
-            // Ensure a provisional password exists so the NOT NULL PasswordHash DB column is satisfied
-            if (empty($userPayload['password'])) {
-                try {
-                    $userPayload['password'] = bin2hex(random_bytes(4));
-                } catch (\Throwable $_) {
-                    $userPayload['password'] = 'pwd_' . uniqid();
-                }
-            }
-
-            $userId = $this->users->createUser($userPayload);
-            if (!$userId) throw new \Exception('Failed to create provisional user');
-
-            // Assign the created user to employee payload and create employee
-            $input['UserID'] = $userId;
-            $empId = $this->employees->createEmployee($input);
-            if (!$empId) throw new \Exception('Failed to create employee');
-
-            // Build final username and set initial password to the same value
-            $finalUsername = 's' . $input['SchoolID'] . '_e' . $empId;
-            $initialPassword = $finalUsername; // per request: same password initially
-
-            // Commit the employee transaction first to avoid lock contention between two separate PDO connections
-            $conn->commit();
-
-            // Now update username and password for the created user (outside the employee transaction)
-            try {
-                $hash = password_hash($initialPassword, PASSWORD_DEFAULT);
-                $upd = $this->users->getPdo()->prepare("UPDATE Tx_Users SET Username = :username, PasswordHash = :ph, UpdatedAt = :updated, UpdatedBy = :updated_by WHERE UserID = :id");
-                $upd->execute([':username' => $finalUsername, ':ph' => $hash, ':updated' => date('Y-m-d H:i:s'), ':updated_by' => $current['username'] ?? 'System', ':id' => $userId]);
-            } catch (\Throwable $ex) {
-                // Log but don't fail the whole request since employee and user were created; this avoids a permanent lock situation
-                error_log('[EmployeesController::create] Failed to update created user: ' . $ex->getMessage());
-            }
-
-            // Return employee with created user info and initial password for display
-            $emp = $this->employees->getEmployee($empId, $current['school_id']);
-            // Attach generated credentials to response (careful in production)
-            $emp['generated_username'] = $finalUsername;
-            $emp['generated_password'] = $initialPassword;
-            $this->ok('Employee created', $emp);
-            return;
-        } catch (\Throwable $e) {
-            try { $conn->rollBack(); } catch (\Throwable $_) {}
-            error_log('[EmployeesController::create] ' . $e->getMessage());
-            // Return the error message to help debug the failure (safe to remove in production)
-            $this->fail('Failed to create employee and user: ' . $e->getMessage(), 500);
-            return;
+            $service = new EmployeeProvisioningService(new EmployeeProvisioningRepository($this->employees->getPdo()));
+            $this->ok('Employee created', $service->provision($current, $this->input()));
+        } catch (ProvisioningException $e) {
+            $this->fail($e->getMessage(), $e->getCode());
         }
     }
 
