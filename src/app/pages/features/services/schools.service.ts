@@ -24,5 +24,7 @@ export class SchoolsService {
   listSchools(page: number, search: string, active: string): Observable<any> {
     return this.http.get(`${this.base}/api/schools`, {params: {page, pageSize: 20, search, active}});
   }
+  registrationRequests(): Observable<any> { return this.http.get(`${this.base}/api/schools/registration-requests`); }
+  reviewRegistration(id: number): Observable<any> { return this.http.patch(`${this.base}/api/schools/registration-requests/${id}`, {}); }
   updateSchool(id: number, payload: any): Observable<any> { return this.http.put(`${this.base}/api/schools/${id}`, payload); }
 }

@@ -32,3 +32,20 @@
     <div class="flex gap-3 mt-4"><button type="submit" [disabled]="busy || f.invalid" class="px-4 py-2 rounded bg-primary text-white">Save</button><button type="button" (click)="editing=null">Cancel</button></div>
   </form>
 </section>
+
+<section class="card mt-4">
+  <div class="flex justify-between items-center flex-wrap gap-3">
+    <h2 class="text-xl font-semibold">Public registration requests</h2>
+    <button type="button" class="px-4 py-2 rounded bg-primary text-white" [disabled]="requestsBusy" (click)="loadRequests()">Load pending requests</button>
+  </div>
+  <div *ngIf="requestsOpen" class="mt-4">
+    <p *ngIf="requestsError" role="alert">{{requestsError}}</p>
+    <p *ngIf="requestsBusy" role="status">Loading…</p>
+    <p *ngIf="!requestsBusy && !requestsError && !requests.length">No pending registrations.</p>
+    <p *ngIf="requests.length" class="mb-3">Contact the applicant and create the school separately before marking reviewed. Showing up to 50 pending requests.</p>
+    <div class="overflow-x-auto"><table *ngIf="requests.length" class="w-full text-left">
+      <thead><tr><th>School</th><th>Contact</th><th>City</th><th>Action</th></tr></thead>
+      <tbody><tr *ngFor="let r of requests"><td>{{r.SchoolName}}</td><td>{{r.ContactName}}<br>{{r.Email}}<br>{{r.Phone}}</td><td>{{r.City}}</td><td><button type="button" [disabled]="requestsBusy" (click)="reviewRequest(r.RequestID)" class="text-primary underline">Mark reviewed</button></td></tr></tbody>
+    </table></div>
+  </div>
+</section>

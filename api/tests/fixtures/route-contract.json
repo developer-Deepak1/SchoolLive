@@ -442,6 +442,15 @@
     ],
     "roles": true
   },
+  "GET /api/schools/registration-requests": {
+    "handler": [
+      "SchoolLive\\Modules\\Schools\\Controllers\\SchoolRegistrationController",
+      "pending"
+    ],
+    "roles": [
+      "super_admin"
+    ]
+  },
   "GET /api/schools/{id}": {
     "handler": [
       "SchoolLive\\Modules\\Schools\\Controllers\\SchoolsController",
@@ -502,6 +511,15 @@
     "roles": [
       "super_admin",
       "client_admin"
+    ]
+  },
+  "PATCH /api/schools/registration-requests/{id}": {
+    "handler": [
+      "SchoolLive\\Modules\\Schools\\Controllers\\SchoolRegistrationController",
+      "review"
+    ],
+    "roles": [
+      "super_admin"
     ]
   },
   "POST /api/academic/CreateAcademicYears": {
@@ -746,6 +764,13 @@
       "super_admin",
       "client_admin"
     ]
+  },
+  "POST /api/public/school-registrations": {
+    "handler": [
+      "SchoolLive\\Modules\\Schools\\Controllers\\SchoolRegistrationController",
+      "submit"
+    ],
+    "roles": null
   },
   "POST /api/schools": {
     "handler": [

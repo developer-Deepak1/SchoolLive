@@ -1,0 +1,9 @@
+User-agent: *
+Allow: /
+Disallow: /dashboard
+Disallow: /features/
+Disallow: /auth/
+Disallow: /uikit/
+Disallow: /pages/
+Disallow: /documentation
+Sitemap: https://schoollive.in/sitemap.xml

@@ -9,3 +9,5 @@
 7. Release rollback: restore matching code/API/UI after considering schema compatibility; added tables can remain. Restore backup only if required, accounting for writes after the backup. No production migration has been run by this change.
  
 Access JWTs last 15 minutes; rotating refresh tokens and DB sessions last at most 7 days from sign-in. Browser tokens are tab-scoped sessionStorage rather than persistent localStorage; this reduces persistence but does not prevent XSS. HTTPS is required, and a future HttpOnly cookie design needs deployment-specific CORS/CSRF validation.
+
+Version 003 adds public school registration requests. Deploy the new API before the homepage. Verify a registration request and its Super Admin review on staging. Requests contain contact information; restrict access, and arrange a documented retention/deletion process for reviewed records. No school accounts are created automatically.

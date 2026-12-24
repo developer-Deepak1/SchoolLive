@@ -1,31 +1,33 @@
 import { Component } from '@angular/core';
+import { CommonModule } from '@angular/common';
+import { FormsModule, NgForm } from '@angular/forms';
 import { RouterModule } from '@angular/router';
-import { RippleModule } from 'primeng/ripple';
-import { StyleClassModule } from 'primeng/styleclass';
-import { ButtonModule } from 'primeng/button';
-import { DividerModule } from 'primeng/divider';
-import { TopbarWidget } from './components/topbarwidget.component';
-import { HeroWidget } from './components/herowidget';
-import { FeaturesWidget } from './components/featureswidget';
-import { HighlightsWidget } from './components/highlightswidget';
-import { PricingWidget } from './components/pricingwidget';
-import { FooterWidget } from './components/footerwidget';
+import { HttpClient } from '@angular/common/http';
+import { environment } from '../../../environments/environment';
 
 @Component({
-    selector: 'app-landing',
-    standalone: true,
-    imports: [RouterModule, TopbarWidget, HeroWidget, FeaturesWidget, HighlightsWidget, PricingWidget, FooterWidget, RippleModule, StyleClassModule, ButtonModule, DividerModule],
-    template: `
-        <div class="bg-surface-0 dark:bg-surface-900">
-            <div id="home" class="landing-wrapper overflow-hidden">
-                <topbar-widget class="py-6 px-6 mx-0 md:mx-12 lg:mx-20 lg:px-20 flex items-center justify-between relative lg:static" />
-                <hero-widget />
-                <features-widget />
-                <highlights-widget />
-                <pricing-widget />
-                <footer-widget />
-            </div>
-        </div>
-    `
+    selector: 'app-landing', standalone: true,
+    imports: [CommonModule, FormsModule, RouterModule],
+    templateUrl: './landing.html', styleUrl: './landing.scss'
 })
-export class Landing {}
+export class Landing {
+    features = [
+        {icon:'pi-users', title:'Student records', description:'Organize student details and admissions in one place.'},
+        {icon:'pi-calendar', title:'Attendance', description:'Manage daily attendance and keep records organized.'},
+        {icon:'pi-wallet', title:'Fee management', description:'Manage fee collections, balances and payment records.'},
+        {icon:'pi-id-card', title:'Staff management', description:'Keep employee details and school staff records together.'},
+        {icon:'pi-book', title:'Academic setup', description:'Organize classes, sections and academic years.'},
+        {icon:'pi-shield', title:'Role-based access', description:'Give school staff access to the tools they need.'}
+    ];
+    request = {schoolName:'', contactName:'', email:'', phone:'', city:'', consent:false};
+    busy = false; success = false; error = '';
+    constructor(private http: HttpClient) {}
+    submit(form: NgForm) {
+        if (form.invalid || this.busy || this.success) return;
+        this.busy = true; this.error = '';
+        this.http.post(`${environment.baseURL}/api/public/school-registrations`, this.request).subscribe({
+            next: () => { this.busy = false; this.success = true; form.resetForm(); },
+            error: e => { this.busy = false; this.error = e.status === 429 ? 'Too many requests. Please try again later.' : 'Unable to submit your request. Please try again.'; }
+        });
+    }
+}
