@@ -20,7 +20,7 @@ foreach ($reflection->getValue($router) as $verb => $paths) {
 ksort($actual);
 $expected = json_decode(file_get_contents(__DIR__ . '/fixtures/route-contract.json'), true, 512, JSON_THROW_ON_ERROR);
 check(count($actual) === 103, 'all 103 pre-refactor routes registered');
-check($actual === $expected, 'all HTTP methods, paths, roles and controller mappings preserved (Schools uses module controller)');
+check($actual === $expected, 'all registered HTTP methods, paths, roles and controller mappings match the reviewed route contract');
 
 $repository = new class implements SchoolRepositoryInterface {
     public int $reads = 0;
